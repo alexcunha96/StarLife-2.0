@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StarLife</title>
+  <meta name="description" content="A tua vida. As tuas escolhas. Simulador de vida interativo.">
+  <meta property="og:title" content="StarLife">
+  <meta property="og:description" content="A tua vida. As tuas escolhas. Simulador de vida interativo.">
+  <link rel="stylesheet" href="style.css?v=20261127_13">
+</head>
+<body>
+
+  <!-- Ecrã Inicial / Criação de Personagem -->
+  <div id="setupScreen" class="screen">
+    <div class="panel setup-panel">
+      <div class="setup-brand">
+        <h1>⭐ StarLife</h1>
+        <p class="muted">A tua vida. As tuas escolhas.</p>
+      </div>
+
+      <div id="continuePanel" class="hidden" style="margin-bottom: 14px;">
+        <button id="continueGameBtn" class="primary-btn full-width">▶ Continuar Vida Guardada</button>
+        <button id="deleteSaveBtn" class="danger-btn full-width" style="margin-top: 8px;">Apagar Jogo Guardado</button>
+      </div>
+
+      <div id="startForm">
+        <div class="section-block">
+          <h3 class="section-heading">Aparência & Identidade</h3>
+          <div class="panel">
+            <div id="setupAvatarStage" class="avatar-stage-circle"></div>
+
+            <div class="avatar-nav-row">
+              <button type="button" class="avatar-arrow-btn" onclick="changeSetupAvatar(-1)" aria-label="Avatar anterior">◀</button>
+              <span id="setupAvatarIndex" class="avatar-index-label">#1</span>
+              <button type="button" class="avatar-arrow-btn" onclick="changeSetupAvatar(1)" aria-label="Próximo avatar">▶</button>
+            </div>
+
+            <div class="setup-avatar-actions" style="margin-top: 12px;">
+              <button type="button" id="setupEditAvatarBtn" class="secondary-btn" onclick="openAppearanceModal('setup')">
+                🖼️ Galeria (100)
+              </button>
+              <button type="button" id="setupRandomAvatarBtn" class="secondary-btn" onclick="randomizeSetupAvatar()">
+                🎲 Aleatório
+              </button>
+            </div>
+
+            <div class="form-grid-2" style="margin-top: 14px;">
+              <div class="input-group">
+                <label>Género</label>
+                <select id="playerSex" onchange="onSetupGenderChange()">
+                  <option value="Masculino">Masculino</option>
+                  <option value="Feminino">Feminino</option>
+                </select>
+              </div>
+              <div class="input-group">
+                <label>Orientação Sexual</label>
+                <select id="playerOrientation">
+                  <option value="Heterossexual">Heterossexual</option>
+                  <option value="Homossexual">Homossexual</option>
+                  <option value="Bissexual">Bissexual</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="input-group">
+                <label>Nome <small id="nameHint" class="muted">(Ex: João)</small></label>
+                <input type="text" id="playerName" placeholder="Escreve o teu nome" value="" required>
+              </div>
+              <div class="input-group">
+                <label>Apelido</label>
+                <input type="text" id="playerSurname" placeholder="Escreve o teu apelido" value="" required>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <h3 class="section-heading">Origem</h3>
+          <div class="panel">
+            <div class="form-grid-2">
+              <div class="input-group">
+                <label>País</label>
+                <select id="playerCountrySelect" onchange="onCountryChange()"></select>
+              </div>
+              <div class="input-group">
+                <label>Cidade</label>
+                <select id="playerCitySelect" onchange="onCitySelectChange()"></select>
+              </div>
+            </div>
+
+            <div class="input-group" id="customCountryGroup" style="display:none;">
+              <label>Outro País</label>
+              <input type="text" id="playerCountryCustom" placeholder="Nome do país">
+            </div>
+            <div class="input-group" id="customCityGroup" style="display:none;">
+              <label>Outra Cidade</label>
+              <input type="text" id="playerCityCustom" placeholder="Nome da cidade">
+            </div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <h3 class="section-heading">Família Inicial (Opcional)</h3>
+          <div class="panel">
+            <p class="muted" style="margin-bottom: 10px;">Se não adicionares nenhum pai ou mãe, serão criados automaticamente.</p>
+            <div class="form-grid-2">
+              <div class="input-group">
+                <label>Nome do Familiar</label>
+                <input type="text" id="famName" placeholder="Ex: Maria">
+              </div>
+              <div class="input-group">
+                <label>Parentesco</label>
+                <select id="famRelation">
+                  <option value="Mãe">Mãe</option>
+                  <option value="Pai">Pai</option>
+                  <option value="Irmão/ã">Irmão/ã</option>
+                  <option value="Avó">Avó</option>
+                  <option value="Avô">Avô</option>
+                  <option value="Outro">Outro</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="input-group">
+                <label>Idade</label>
+                <input type="number" id="famAge" value="30" min="0" max="120">
+              </div>
+              <div class="input-group">
+                <label>Estado Civil</label>
+                <select id="famMaritalStatus">
+                  <option value="Solteiro/a">Solteiro/a</option>
+                  <option value="Casado/a">Casado/a</option>
+                </select>
+              </div>
+            </div>
+            <button type="button" id="addFamilyMemberBtn" class="secondary-btn full-width">+ Adicionar Familiar</button>
+            <div id="setupFamilyList" style="margin-top: 10px;" class="people-list"></div>
+          </div>
+        </div>
+
+        <button type="button" id="startGameBtn" class="primary-btn full-width" style="margin-top: 6px;">✨ Iniciar Nova Vida</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ecrã Principal do Jogo -->
+  <div id="gameScreen" class="screen hidden">
+    <header class="game-header">
+      <div class="header-identity">
+        <button type="button" id="settingsBtn" class="header-settings-btn" title="Definições" aria-label="Definições">⚙️</button>
+        <button type="button" id="headerAvatarContainer" class="header-avatar" title="Editar Avatar" aria-label="Editar Avatar"></button>
+        <div class="player-info-main">
+          <h2 id="homePlayerName">Nome</h2>
+          <p id="homePlayerLocation">Localização</p>
+        </div>
+      </div>
+      <div class="age-display">
+        <span class="age-counter">Idade <strong id="homeAge">0</strong></span>
+        <button id="advanceYearBtn" class="primary-btn">+ 1 Ano</button>
+      </div>
+    </header>
+
+    <main class="game-body">
+      <!-- SEPARADOR 1: INÍCIO / VIDA -->
+      <section id="homeTab" class="tab-content">
+        <div id="prisonNotice" class="hidden" style="margin-bottom: 12px;"></div>
+        <div class="section-block">
+          <h3 class="section-heading">Estado Atual</h3>
+          <div class="panel">
+            <div class="stat-bar">
+              <span>❤️ Saúde</span>
+              <strong id="healthValue">100%</strong>
+              <div class="bar"><div id="healthBar" class="fill"></div></div>
+            </div>
+            <div class="stat-bar" style="margin-bottom: 10px;">
+              <span>😊 Felicidade</span>
+              <strong id="happinessValue">80%</strong>
+              <div class="bar"><div id="happinessBar" class="fill"></div></div>
+            </div>
+            <div class="info-list">
+              <div class="info-row"><span>Identidade</span><strong id="identityValue">Masculino · Heterossexual</strong></div>
+              <div class="info-row"><span>Morada</span><strong id="housingSummary">Casa dos Pais</strong></div>
+              <div class="info-row"><span>Escolaridade</span><strong id="educationValue">Sem escolaridade</strong></div>
+              <div class="info-row"><span>Profissão</span><strong id="jobValue">Sem profissão</strong></div>
+              <div class="info-row"><span>Saúde Clínica</span><strong id="illnessValue">Nenhuma</strong></div>
+              <div class="info-row hidden" id="criminalRecordRow"><span>Registo Criminal</span><strong id="criminalRecordValue">Limpo</strong></div>
+            </div>
+            <p id="illnessHint" class="muted" style="display: none; margin-top: 10px;"></p>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-header-row">
+            <h3 class="section-heading">Notícias Locais</h3>
+            <span id="localNewsCityLabel" class="section-meta-label">Cidade</span>
+          </div>
+          <div class="panel" id="localNewsPanel">
+            <div id="localNewsList" class="news-feed"></div>
+            <button type="button" id="openLocalNewsArchiveBtn" class="secondary-btn full-width hidden" style="margin-top: 10px;">
+              📰 Ler Edição Completa
+            </button>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <h3 class="section-heading">Diário de Vida</h3>
+          <div class="panel">
+            <div id="recentEvents" class="events-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEPARADOR 2: CARREIRA -->
+      <section id="careerTab" class="tab-content hidden">
+        <div id="careerHub">
+          <div class="section-block">
+            <h3 class="section-heading">Resumo Profissional</h3>
+            <div class="panel">
+              <div class="info-row"><span>Profissão Atual</span><strong id="careerJob">Nenhuma</strong></div>
+              <div class="info-row"><span>Salário Anual</span><strong id="careerSalary">0 €</strong></div>
+              <div class="info-row"><span>Escolaridade</span><strong id="careerEducation">Sem escolaridade</strong></div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <h3 class="section-heading">Percurso & Oportunidades</h3>
+            <div class="menu-list">
+              <button type="button" class="menu-row" data-career-sub="subSchool">
+                <span class="menu-icon tint-blue">🏫</span>
+                <span class="menu-row-text">
+                  <strong>Escola & Universidade</strong>
+                  <small id="careerEduMeta">Consultar notas, estudar e tirar licenciatura</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+              <button type="button" class="menu-row" data-career-sub="subJob">
+                <span class="menu-icon tint-amber">💼</span>
+                <span class="menu-row-text">
+                  <strong>Mercado de Trabalho</strong>
+                  <small id="careerJobMeta">Procurar emprego ou trabalhar para subir</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+              <button type="button" class="menu-row" data-career-sub="subBusiness">
+                <span class="menu-icon tint-purple">🏢</span>
+                <span class="menu-row-text">
+                  <strong>Empresas & Negócios</strong>
+                  <small id="careerBizMeta">Criar, expandir ou vender empresas</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="subSchool" class="sub-content hidden">
+          <div class="subpage-header">
+            <button type="button" class="back-btn" data-career-back>← Voltar</button>
+            <h3>🏫 Escola & Universidade</h3>
+          </div>
+          <div id="schoolSectionContainer"></div>
+        </div>
+
+        <div id="subJob" class="sub-content hidden">
+          <div class="subpage-header">
+            <button type="button" class="back-btn" data-career-back>← Voltar</button>
+            <h3>💼 Mercado de Trabalho</h3>
+          </div>
+          <div class="panel">
+            <p class="muted" style="margin-bottom: 10px;">Procura vagas a partir dos 16 anos, faz entrevistas, negoceia salários e sobe na carreira.</p>
+            <div id="jobOptions" class="button-list"></div>
+          </div>
+        </div>
+
+        <div id="subBusiness" class="sub-content hidden">
+          <div class="subpage-header">
+            <button type="button" class="back-btn" data-career-back>← Voltar</button>
+            <h3>🏢 Empresas & Negócios</h3>
+          </div>
+          <div class="panel">
+            <button type="button" id="createBusinessBtn" class="primary-btn full-width" style="margin-bottom: 12px;">+ Criar Novo Negócio</button>
+            <div id="businessList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEPARADOR 3: BENS & PATRIMÓNIO -->
+      <section id="patrimonyTab" class="tab-content hidden">
+        <div id="patrimonyHub">
+          <div class="section-block">
+            <h3 class="section-heading">Resumo Financeiro</h3>
+            <div class="panel">
+              <div class="info-row"><span>Património Total</span><strong id="totalWealth">0 €</strong></div>
+              <div class="info-row"><span>Saldo Disponível</span><strong id="bankBalance">0 €</strong></div>
+              <div class="info-row"><span>Banco</span><strong id="currentBankName">Sem conta</strong></div>
+              <div class="info-row"><span>Salário Anual</span><strong id="annualSalary">0 €</strong></div>
+              <div class="info-row"><span>Dívidas / Crédito</span><strong id="debtValue">0 €</strong></div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <h3 class="section-heading">Finanças & Compras</h3>
+            <div class="menu-list">
+              <button type="button" class="menu-row" data-patrimony-sub="subBank">
+                <span class="menu-icon tint-blue">🏦</span>
+                <span class="menu-row-text">
+                  <strong>Banco & Histórico</strong>
+                  <small id="patrimonyBankMeta">Gerir conta bancária e movimentos</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+              <button type="button" class="menu-row" data-patrimony-sub="subMyAssets">
+                <span class="menu-icon tint-green">🏠</span>
+                <span class="menu-row-text">
+                  <strong>Os Meus Bens</strong>
+                  <small id="patrimonyAssetsMeta">Imóveis próprios e veículos na garagem</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+              <button type="button" class="menu-row" data-patrimony-sub="shopHousing">
+                <span class="menu-icon tint-purple">🏡</span>
+                <span class="menu-row-text">
+                  <strong>Mercado Imobiliário</strong>
+                  <small>Comprar ou arrendar casas disponíveis</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+              <button type="button" class="menu-row" data-patrimony-sub="shopVehicles">
+                <span class="menu-icon tint-amber">🚗</span>
+                <span class="menu-row-text">
+                  <strong>Veículos & Cartas</strong>
+                  <small>Tirar cartas de condução e comprar viaturas</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="subBank" class="sub-content hidden">
+          <div class="subpage-header">
+            <button type="button" class="back-btn" data-patrimony-back>← Voltar</button>
+            <h3>🏦 Banco & Histórico</h3>
+          </div>
+          <div id="bankSectionContainer"></div>
+        </div>
+
+        <div id="subMyAssets" class="sub-content hidden">
+          <div class="subpage-header">
+            <button type="button" class="back-btn" data-patrimony-back>← Voltar</button>
+            <h3>🏠 Os Meus Bens</h3>
+          </div>
+          <div id="myAssetsContainer"></div>
+        </div>
+
+        <div id="shopHousing" class="sub-content hidden">
+          <div class="subpage-header">
+            <button type="button" class="back-btn" data-patrimony-back>← Voltar</button>
+            <h3>🏡 Mercado Imobiliário</h3>
+          </div>
+          <div id="housingSectionContainer"></div>
+        </div>
+
+        <div id="shopVehicles" class="sub-content hidden">
+          <div class="subpage-header">
+            <button type="button" class="back-btn" data-patrimony-back>← Voltar</button>
+            <h3>🚗 Veículos & Cartas</h3>
+          </div>
+          <div id="vehiclesSectionContainer"></div>
+        </div>
+      </section>
+
+      <!-- SEPARADOR 4: PESSOAS -->
+      <section id="peopleTab" class="tab-content hidden">
+        <div id="peopleHub">
+          <div id="pregnancyNotice" class="hidden" style="margin-bottom: 12px;"></div>
+
+          <div class="section-block">
+            <h3 class="section-heading">Relações Ativas</h3>
+            <div id="peopleFilterNav" class="segmented-nav" style="margin-bottom: 10px;">
+              <button type="button" class="segmented-btn active" data-people-filter="all">Todos</button>
+              <button type="button" class="segmented-btn" data-people-filter="family">Família</button>
+              <button type="button" class="segmented-btn" data-people-filter="romance">Romance</button>
+              <button type="button" class="segmented-btn" data-people-filter="friends">Amigos</button>
+            </div>
+            <div id="peopleList" class="people-list"></div>
+          </div>
+
+          <div class="section-block">
+            <h3 class="section-heading">Encontros & Amor</h3>
+            <div class="menu-list">
+              <button type="button" id="meetFriendBtn" class="menu-row">
+                <span class="menu-icon tint-blue">👋</span>
+                <span class="menu-row-text">
+                  <strong>Conhecer Novo/a Amigo/a</strong>
+                  <small>Fazer novas amizades da tua faixa etária</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+              <button type="button" id="meetRomanceBtn" class="menu-row">
+                <span class="menu-icon tint-rose">💘</span>
+                <span class="menu-row-text">
+                  <strong>Interesse Romântico</strong>
+                  <small>Conhecer alguém para namorar (16+)</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+              <button type="button" id="meetLoverBtn" class="menu-row">
+                <span class="menu-icon tint-amber">🔥</span>
+                <span class="menu-row-text">
+                  <strong>Procurar Amante</strong>
+                  <small>Iniciar um envolvimento secreto (18+)</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+              <button type="button" id="casualIntimacyBtn" class="menu-row">
+                <span class="menu-icon tint-purple">💋</span>
+                <span class="menu-row-text">
+                  <strong>Encontro Íntimo Casual</strong>
+                  <small>Uma noite sem compromisso (18+)</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <h3 class="section-heading">Histórico & Árvore</h3>
+            <div class="menu-list">
+              <button type="button" id="pastRelationsBtn" class="menu-row">
+                <span class="menu-icon tint-rose">❤️‍🩹</span>
+                <span class="menu-row-text">
+                  <strong id="pastBtnLabel">Passado ❤️‍🩹</strong>
+                  <small id="pastCountMeta">Ex-parceiros/as, ex-amantes e encontros casuais</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+              <button type="button" id="openTreeViewBtn" class="menu-row">
+                <span class="menu-icon tint-green">🌳</span>
+                <span class="menu-row-text">
+                  <strong>Árvore Genealógica</strong>
+                  <small>Ver pais, filhos e família atual</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="peopleTreeView" class="sub-content hidden">
+          <div class="subpage-header">
+            <button type="button" class="back-btn" id="closeTreeViewBtn">← Voltar</button>
+            <h3>🌳 Árvore Genealógica</h3>
+          </div>
+          <div class="panel">
+            <div id="familyTree"><p class="muted">Árvore genealógica ativa.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEPARADOR 5: ATIVIDADES -->
+      <section id="activitiesTab" class="tab-content hidden">
+        <div id="activitiesHub">
+          <div class="section-block">
+            <h3 class="section-heading">Saúde & Corpo</h3>
+            <div class="menu-list">
+              <button type="button" id="openMedicalCenterBtn" class="menu-row">
+                <span class="menu-icon tint-rose">🏥</span>
+                <span class="menu-row-text">
+                  <strong>Centro Médico</strong>
+                  <small>Consultas, Teste de IST, urgências e especialidades</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+              <button type="button" id="gymActivityBtn" class="menu-row">
+                <span class="menu-icon tint-green">💪</span>
+                <span class="menu-row-text">
+                  <strong>Ginásio & Treino</strong>
+                  <small>Melhorar saúde física e energia (14+ · 60 €)</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+              <button type="button" id="editAppearanceActivityBtn" class="menu-row">
+                <span class="menu-icon tint-purple">✏️</span>
+                <span class="menu-row-text">
+                  <strong>Aparência & Visual</strong>
+                  <small>Alterar cabelo, estilo, óculos e barba do avatar</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <h3 class="section-heading">Lazer & Sorte</h3>
+            <div class="menu-list">
+              <button type="button" id="vacationActivityBtn" class="menu-row">
+                <span class="menu-icon tint-blue">🏖️</span>
+                <span class="menu-row-text">
+                  <strong>Férias de Descanso</strong>
+                  <small>Aumentar felicidade e relaxar (350 €)</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+              <button type="button" id="lotteryActivityBtn" class="menu-row">
+                <span class="menu-icon tint-amber">🎟️</span>
+                <span class="menu-row-text">
+                  <strong>Lotaria Nacional</strong>
+                  <small>Tentar a sorte com prémio ou jackpot (18+ · 25 €)</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <h3 class="section-heading">Submundo & Risco</h3>
+            <div class="menu-list">
+              <button type="button" id="crimeActivityBtn" class="menu-row">
+                <span class="menu-icon tint-slate">🕶️</span>
+                <span class="menu-row-text">
+                  <strong>Pequeno Golpe</strong>
+                  <small>Ganho rápido, multa ou prisão (16+ · Alto Risco)</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <h3 class="section-heading">Conquistas & Carreira de Vida</h3>
+            <div class="menu-list">
+              <button type="button" id="openTrophiesActivityBtn" class="menu-row">
+                <span class="menu-icon tint-amber">🏆</span>
+                <span class="menu-row-text">
+                  <strong>Troféus de Vida</strong>
+                  <small id="trophiesSummaryMeta">Ver conquistas desbloqueadas e objetivos</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="medicalCenterContent" class="sub-content hidden">
+          <div class="subpage-header">
+            <button type="button" id="closeMedicalCenterBtn" class="back-btn">← Voltar</button>
+            <h3>🏥 Centro Médico</h3>
+          </div>
+          <div class="panel" style="margin-bottom: 12px; padding: 12px 14px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+              <div>
+                <strong style="display: block; font-size: 0.94rem;">🛡️ Seguro de Saúde</strong>
+                <small id="healthInsuranceStatusMeta" class="muted">Sem seguro · Desconto de 60% por 220 €/ano</small>
+              </div>
+              <button type="button" id="toggleHealthInsuranceBtn" class="small-btn">Ativar</button>
+            </div>
+          </div>
+          <div class="menu-list">
+            <button type="button" class="menu-row" data-health="familyDoctor">
+              <span class="menu-icon tint-blue">👨‍⚕️</span>
+              <span class="menu-row-text">
+                <strong>Médico de Família</strong>
+                <small>Check-up de rotina e doenças comuns</small>
+              </span>
+              <span class="menu-chevron">›</span>
+            </button>
+            <button type="button" class="menu-row" data-health="stiTest">
+              <span class="menu-icon tint-purple">🧪</span>
+              <span class="menu-row-text">
+                <strong>Teste de IST</strong>
+                <small>Rastreio sexual confidencial e tratamento</small>
+              </span>
+              <span class="menu-chevron">›</span>
+            </button>
+            <button type="button" class="menu-row" data-health="urgency">
+              <span class="menu-icon tint-rose">🚑</span>
+              <span class="menu-row-text">
+                <strong>Urgências Hospitalares</strong>
+                <small>Atendimento imediato para recuperar saúde</small>
+              </span>
+              <span class="menu-chevron">›</span>
+            </button>
+            <button type="button" class="menu-row" data-health="cardiology">
+              <span class="menu-icon tint-rose">❤️</span>
+              <span class="menu-row-text">
+                <strong>Cardiologia</strong>
+                <small>Especialidade cardiovascular</small>
+              </span>
+              <span class="menu-chevron">›</span>
+            </button>
+            <button type="button" class="menu-row" data-health="orthopedics">
+              <span class="menu-icon tint-amber">🦴</span>
+              <span class="menu-row-text">
+                <strong>Ortopedia & Fisioterapia</strong>
+                <small>Tratamento de lesões e fraturas</small>
+              </span>
+              <span class="menu-chevron">›</span>
+            </button>
+            <button type="button" class="menu-row" data-health="psychiatry">
+              <span class="menu-icon tint-purple">🧠</span>
+              <span class="menu-row-text">
+                <strong>Psiquiatria & Bem-estar</strong>
+                <small>Apoio em saúde mental</small>
+              </span>
+              <span class="menu-chevron">›</span>
+            </button>
+            <button type="button" class="menu-row" data-health="oncology">
+              <span class="menu-icon tint-green">🎗️</span>
+              <span class="menu-row-text">
+                <strong>Oncologia</strong>
+                <small>Rastreio e acompanhamento especializado</small>
+              </span>
+              <span class="menu-chevron">›</span>
+            </button>
+          </div>
+          <div id="healthActionContainer"></div>
+        </div>
+      </section>
+    </main>
+
+    <nav id="bottomNav" class="bottom-nav">
+      <button type="button" class="nav-btn active" data-tab="homeTab">🏠<span>Início</span></button>
+      <button type="button" class="nav-btn" data-tab="careerTab">💼<span>Carreira</span></button>
+      <button type="button" class="nav-btn" data-tab="patrimonyTab">💰<span>Bens</span></button>
+      <button type="button" class="nav-btn" data-tab="peopleTab">👨‍👩‍👧<span>Pessoas</span></button>
+      <button type="button" class="nav-btn" data-tab="activitiesTab">⚡<span>Atividades</span></button>
+    </nav>
+  </div>
+
+  <div id="customModal" class="modal-overlay hidden"></div>
+
+  <div id="deathScreen" class="screen hidden" style="justify-content: center; align-items: center; padding: 20px;">
+    <div class="panel" style="width: 100%; max-width: 440px; text-align: center;">
+      <h2 style="font-size: 2.5rem; margin-bottom: 5px;">⚰️</h2>
+      <div style="background: var(--bg-color); padding: 25px; border-radius: 12px; border: 1px dashed var(--border-color); margin: 15px 0;">
+        <h3 id="tombstoneName" style="font-size: 1.4rem; color: var(--text-main); margin-bottom: 8px;">Nome</h3>
+        <p id="tombstoneYears" class="muted" style="margin-bottom: 15px;">1990 - 2060 (70 anos)</p>
+        <p id="tombstoneQuote" style="font-style: italic; color: var(--text-muted); font-size: 1rem; line-height: 1.4;">"Aqui jaz alguém que viveu intensamente."</p>
+      </div>
+
+      <div style="text-align: left; margin: 15px 0;" id="deathReportStats"></div>
+
+      <div id="legacyHeirsSection" class="hidden" style="text-align: left; margin-top: 14px;">
+        <h4 style="margin-bottom: 8px;">👑 Continuar Legado (Nova Geração)</h4>
+        <p class="muted" style="margin-bottom: 8px;">Escolhe um filho/a para herdar o património e continuar a história:</p>
+        <div id="legacyHeirsList" class="people-list"></div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 18px;">
+        <button id="newLifeBtn" class="primary-btn full-width">✨ Iniciar Nova Vida</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="data.js?v=20261127_13"></script>
+  <script src="utils.js?v=20261127_13"></script>
+  <script src="avatar.js?v=20261127_13"></script>
+  <script src="economy.js?v=20261127_13"></script>
+  <script src="life.js?v=20261127_13"></script>
+  <script src="setup.js?v=20261127_13"></script>
+  <script src="main.js?v=20261127_13"></script>
+</body>
+</html>
