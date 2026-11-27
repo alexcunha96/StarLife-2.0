@@ -1116,3 +1116,81 @@ input[type="range"] {
   height: 28px;
   cursor: pointer;
 }
+
+/* App Faísca (Encontros) */
+.spark-gender-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.spark-gender-btn {
+  min-height: 40px;
+  padding: 8px 10px;
+  background-color: var(--bg-color);
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.spark-gender-btn.active {
+  background-color: #eff6ff;
+  color: var(--accent-color);
+  border-color: var(--accent-color);
+}
+
+.spark-card {
+  background-color: var(--bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 16px;
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.spark-avatar {
+  width: 112px;
+  height: 112px;
+  margin: 0 auto 10px;
+  border-radius: 50%;
+  border: 3px solid var(--accent-color);
+  overflow: hidden;
+  background-color: #e2e8f0;
+}
+
+.spark-avatar img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.spark-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.spark-pass-btn {
+  background-color: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  font-weight: 700;
+}
+
+.spark-pass-btn:hover:not(:disabled) {
+  background-color: #fecaca;
+}
+
+.spark-like-btn {
+  background-color: var(--success-color);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.spark-like-btn:hover:not(:disabled) {
+  background-color: #15803d;
+}

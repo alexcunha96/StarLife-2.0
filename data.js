@@ -970,22 +970,21 @@ const lifeEventsPool = [
         text: "Dar o contacto e conversar",
         effect: () => {
           const targetSex = getCompatibleRomanceSex(game.player);
-          const hasPartner = game.family.some(f => f.alive && ["Namorado", "Namorada", "Esposa", "Marido", "Cônjuge"].includes(f.relation));
           const name = generateName(targetSex);
           const surname = randomFrom(sampleSurnames);
           const age = clamp(game.player.age + randomNumber(-4, 4), 18, 70);
           const person = createFamilyMember({
             name,
             surname,
-            relation: hasPartner ? "Amigo/a" : (targetSex === "Feminino" ? "Namorada" : "Namorado"),
+            relation: "Amigo/a",
             age,
             sex: targetSex,
-            maritalStatus: hasPartner ? "Solteiro/a" : "Em relacionamento",
+            maritalStatus: "Solteiro/a",
             relationship: randomNumber(65, 85)
           });
           game.family.push(person);
           game.player.happiness = clamp(game.player.happiness + 6);
-          addEvent(`Conheceste ${name} ${surname} num café (${person.relation})! ☕`, "positive");
+          addEvent(`Conheceste ${name} ${surname} num café e ficaram amigos! ☕`, "positive");
         }
       },
       {

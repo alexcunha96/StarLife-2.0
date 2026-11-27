@@ -567,13 +567,14 @@ function boot() {
     updateSetupFamilyUI();
   });
 
-  $("meetFriendBtn")?.addEventListener("click", () => meetNewPerson("friend"));
-  $("meetRomanceBtn")?.addEventListener("click", () => meetNewPerson("romance"));
-  $("meetLoverBtn")?.addEventListener("click", searchLover);
-  $("casualIntimacyBtn")?.addEventListener("click", startCasualIntimacy);
+  $("casualIntimacyBtn")?.addEventListener("click", openSparkDatingApp);
+  $("goToSocialVenuesBtn")?.addEventListener("click", () => showTab("activitiesTab"));
   $("pastRelationsBtn")?.addEventListener("click", openPastModal);
 
   $("gymActivityBtn")?.addEventListener("click", () => doLifestyleActivity("gym"));
+  $("barActivityBtn")?.addEventListener("click", () => visitSocialVenue("bar"));
+  $("clubActivityBtn")?.addEventListener("click", () => visitSocialVenue("club"));
+  $("footballActivityBtn")?.addEventListener("click", () => visitSocialVenue("football"));
   $("vacationActivityBtn")?.addEventListener("click", () => doLifestyleActivity("vacation"));
   $("lotteryActivityBtn")?.addEventListener("click", () => doLifestyleActivity("lottery"));
   $("crimeActivityBtn")?.addEventListener("click", () => doLifestyleActivity("crime"));

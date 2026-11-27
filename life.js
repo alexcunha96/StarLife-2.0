@@ -54,6 +54,8 @@ function initializeEducation(player) {
   player.careerExperience ??= {};
   player.yearsInCurrentJob ??= 0;
   player.didLifestyleActionThisYear ??= false;
+  player.gymTrainedThisYear ??= false;
+  player.socialHappinessCountThisYear ??= 0;
   player.orientation ??= "Heterossexual";
   player.metPersonThisYear ??= false;
   player.hadChildThisYear ??= false;
@@ -879,89 +881,321 @@ function isStiIllness(ill) {
   return Array.isArray(stiIllnesses) && stiIllnesses.some(s => s.name === ill.name);
 }
 
-function meetNewPerson(kind = "friend") {
-  const player = game.player;
-  if (player.prisonYears > 0) { showToast("Não podes conhecer pessoas cá fora enquanto estás na prisão."); return; }
-  if (player.age < 6) { showToast("Ainda és demasiado novo/a para sair sozinho/a."); return; }
-  if (player.metPersonThisYear) { showToast("Já conheceste uma nova pessoa este ano."); return; }
-  if (kind === "romance" && player.age < 16) { showToast("Encontros românticos disponíveis a partir dos 16 anos."); return; }
+function getActiveOfficialPartner() {
+  if (!game || !Array.isArray(game.family)) return null;
+  return game.family.find(f => f.alive && ["Namorado", "Namorada", "Esposa", "Marido", "Cônjuge"].includes(f.relation)) || null;
+}
 
-  let sex;
-  let age;
-  if (kind === "romance") {
-    sex = getCompatibleRomanceSex(player);
-    // Menores (16-17) só namoram outros menores da mesma idade ou mais novos (16..idade).
-    if (player.age < 18) {
-      age = randomNumber(16, player.age);
-    } else {
-      age = clamp(player.age + randomNumber(-5, 5), 18, 85);
-    }
-  } else {
-    sex = Math.random() < 0.5 ? "Feminino" : "Masculino";
-    const minFriendAge = Math.max(4, player.age - 3);
-    const maxFriendAge = player.age < 18 ? player.age + 2 : Math.min(85, player.age + 4);
-    age = randomNumber(minFriendAge, maxFriendAge);
+function getActiveLover() {
+  if (!game || !Array.isArray(game.family)) return null;
+  return game.family.find(f => f.alive && f.relation === "Amante") || null;
+}
+
+function isOrientationCompatible(player, candidate) {
+  const ori = player?.orientation || "Heterossexual";
+  if (ori === "Bissexual") return true;
+  if (ori === "Homossexual") return candidate.sex === player.sex;
+  return candidate.sex !== player.sex;
+}
+
+function askFriendToDate(memberId) {
+  const player = game.player;
+  const member = game.family.find(f => f.id === memberId && f.alive);
+  if (!member || member.relation !== "Amigo/a") return;
+  if (player.prisonYears > 0) { showToast("Indisponível enquanto estás na prisão."); return; }
+  if (player.age < 16 || member.age < 16) { showToast("O namoro está disponível a partir dos 16 anos."); return; }
+  if (player.age < 18 && member.age >= 18) { showToast("Não podes namorar adultos enquanto fores menor."); return; }
+
+  const activePartner = getActiveOfficialPartner();
+  if (activePartner) {
+    showToast(`Já tens uma relação com ${activePartner.name}. Termina essa relação primeiro!`);
+    return;
   }
 
-  const name = generateName(sex);
-  const surname = randomFrom(sampleSurnames);
-  const relation = kind === "romance"
-    ? (sex === "Feminino" ? "Namorada" : "Namorado")
-    : "Amigo/a";
+  if (!isOrientationCompatible(player, member)) {
+    showToast(`A tua orientação (${player.orientation || "Heterossexual"}) não é compatível com ${member.name}.`);
+    return;
+  }
 
-  const person = createFamilyMember({
-    name,
-    surname,
-    relation,
-    age,
-    sex,
-    maritalStatus: kind === "romance" ? "Em relacionamento" : "Solteiro/a",
-    relationship: randomNumber(60, 82)
-  });
+  if ((member.relationship || 0) < 45) {
+    showToast(`Aproxima-te mais de ${member.name} (precisas de pelo menos 45% de amizade).`);
+    return;
+  }
 
-  player.metPersonThisYear = true;
-  game.family.push(person);
-  player.happiness = clamp(player.happiness + 4);
-  addEvent(`Conheceste ${name} ${surname} (${relation}, ${age} anos)! 👋`, "positive");
-  showToast(`Conheceste ${name}!`);
+  member.relation = member.sex === "Feminino" ? "Namorada" : "Namorado";
+  member.maritalStatus = "Em relacionamento";
+  member.inPast = false;
+  member.relationship = clamp(member.relationship + 8);
+  player.happiness = clamp(player.happiness + 8);
+  addEvent(`Tu e ${member.name} ${member.surname} começaram a namorar! 💘`, "positive");
+  showToast(`Agora namoras com ${member.name}!`);
+  closeCustomModal();
   saveGame();
   renderGame();
 }
 
-function searchLover() {
+function askFriendToBeLover(memberId) {
   const player = game.player;
+  const member = game.family.find(f => f.id === memberId && f.alive);
+  if (!member || member.relation !== "Amigo/a") return;
   if (player.prisonYears > 0) { showToast("Indisponível enquanto estás na prisão."); return; }
-  if (player.age < 18) { showToast("Disponível apenas a partir dos 18 anos."); return; }
-  if (player.didLoverThisYear) { showToast("Já procuraste amante este ano."); return; }
+  if (player.age < 18 || member.age < 18) { showToast("Disponível apenas para maiores de 18 anos."); return; }
 
-  const existingLover = game.family.find(f => f.alive && f.relation === "Amante");
-  if (existingLover) {
-    showToast(`Já tens um caso secreto com ${existingLover.name}.`);
+  const activeLover = getActiveLover();
+  if (activeLover) {
+    showToast(`Já tens um caso secreto com ${activeLover.name}. Termina esse caso primeiro!`);
     return;
   }
 
-  const sex = getCompatibleRomanceSex(player);
-  const age = clamp(player.age + randomNumber(-6, 6), 18, 80);
-  const name = generateName(sex);
-  const surname = randomFrom(sampleSurnames);
+  if ((member.relationship || 0) < 50) {
+    showToast(`Precisas de pelo menos 50% de relação com ${member.name} para propor um caso secreto.`);
+    return;
+  }
 
-  const lover = createFamilyMember({
-    name,
-    surname,
-    relation: "Amante",
-    age,
-    sex,
-    maritalStatus: "Caso secreto",
-    relationship: randomNumber(62, 80)
-  });
-
-  player.didLoverThisYear = true;
-  game.family.push(lover);
+  member.relation = "Amante";
+  member.maritalStatus = "Caso secreto";
+  member.inPast = false;
+  member.relationship = clamp(member.relationship + 6);
   player.happiness = clamp(player.happiness + 6);
-  addEvent(`Iniciaste um caso secreto com ${name} ${surname} (Amante)! 🔥`, "neutral");
-  showToast(`Novo caso secreto com ${name}!`);
+  addEvent(`Iniciaste um caso secreto com ${member.name} ${member.surname} (Amante)! 🔥`, "neutral");
+  showToast(`Novo caso secreto com ${member.name}!`);
+  closeCustomModal();
   saveGame();
   renderGame();
+}
+
+function createVenueFriendCandidate(player, forcedSex = null) {
+  const sex = forcedSex || (Math.random() < 0.5 ? "Feminino" : "Masculino");
+  let age;
+  if (player.age < 18) {
+    const minA = Math.max(8, player.age - 2);
+    const maxA = Math.min(17, player.age + 2);
+    age = randomNumber(minA, Math.max(minA, maxA));
+  } else {
+    age = clamp(player.age + randomNumber(-6, 7), 18, 80);
+  }
+  const id = createId("friend");
+  const name = generateName(sex);
+  const surname = randomFrom(sampleSurnames);
+  return createFamilyMember({
+    id,
+    name,
+    surname,
+    relation: "Amigo/a",
+    age,
+    sex,
+    maritalStatus: "Solteiro/a",
+    relationship: randomNumber(52, 74)
+  });
+}
+
+function triggerVenueRandomEvent(venueType) {
+  const player = game.player;
+  const modal = $("customModal");
+  if (!modal) return;
+
+  const venueInfo = {
+    bar: {
+      title: "🍺 Noite no Bar",
+      intros: [
+        "Ao balcão, meteste conversa sobre música e bebidas com alguém simpático/a.",
+        "Num torneio improvisado de setas no bar, fizeste dupla com uma pessoa bem-disposta.",
+        "Estavam os dois à espera na fila para pedir uma bebida e começaram a rir do mesmo comentário."
+      ],
+      events: [
+        {
+          text: "O bar lançou um quiz relâmpago de cultura geral com prémio para a melhor mesa!",
+          choices: [
+            { text: "🧠 Participar com garra", effect: () => {
+              if (Math.random() < 0.55) {
+                const prize = 60;
+                player.bank += prize;
+                player.happiness = clamp(player.happiness + 6);
+                addFinanceEvent(`Prémio de quiz no bar: +${money(prize)}.`);
+                addEvent(`Ganhaste o quiz do bar e recebeste ${money(prize)}! 🧠🍺`, "positive");
+                showToast(`Ganhaste ${money(prize)}!`);
+              } else {
+                player.happiness = clamp(player.happiness + 2);
+                addEvent("Ficaste em segundo no quiz do bar, mas foi uma noite divertida! 🍺", "neutral");
+              }
+            }},
+            { text: "🍻 Só observar e relaxar", effect: () => {
+              player.happiness = clamp(player.happiness + 2);
+              addEvent("Relaxaste ao som da banda ao vivo no bar. 🎶", "positive");
+            }}
+          ]
+        }
+      ]
+    },
+    club: {
+      title: "🪩 Noite na Discoteca",
+      intros: [
+        "Na pista de dança, alguém pediu para dançar contigo ao som do melhor remix da noite.",
+        "Junto à cabine do DJ, trocaste impressões animadas com alguém cheio/a de energia.",
+        "Na zona lounge da discoteca, ofereceste lugar a alguém que acabou por puxar conversa contigo."
+      ],
+      events: [
+        {
+          text: "O segurança chamou pessoas aleatórias da fila para entrar na zona VIP!",
+          choices: [
+            { text: "✨ Entrar na zona VIP", effect: () => {
+              player.happiness = clamp(player.happiness + 7);
+              addEvent("Passaste uma noite incrível na zona VIP da discoteca! 🪩✨", "positive");
+              showToast("Noite VIP incrível!");
+            }},
+            { text: "💃 Ficar na pista principal", effect: () => {
+              player.happiness = clamp(player.happiness + 4);
+              addEvent("Dançaste até de madrugada na pista principal! 💃", "positive");
+            }}
+          ]
+        }
+      ]
+    },
+    football: {
+      title: "⚽ Dia de Jogo no Estádio",
+      intros: [
+        "Num golo aos 90 minutos, abraçaste quem estava na cadeira ao lado e começaram logo a conversar sobre a época.",
+        "Ao intervalo, na fila das bifanas, meteste conversa com outro/a adepto/a fanático/a.",
+        "Comentaste um lance polémico do árbitro com alguém da bancada que concordou a 100% contigo."
+      ],
+      events: [
+        {
+          text: "Aos 89 minutos há grande penalidade decisiva para a tua equipa!",
+          choices: [
+            { text: "📣 Gritar e apoiar sem parar", effect: () => {
+              const won = Math.random() < 0.68;
+              player.happiness = clamp(player.happiness + (won ? 8 : -2));
+              addEvent(won ? "GOOOLO! A tua equipa venceu nos descontos e o estádio explodiu! ⚽🎉" : "Falhou o penálti mesmo no fim... que frustração na bancada! ⚽", won ? "positive" : "negative");
+            }},
+            { text: "🤝 Comentar tática com calma", effect: () => {
+              player.happiness = clamp(player.happiness + 3);
+              addEvent("Viste o jogo com espírito desportivo e boa disposição. ⚽", "positive");
+            }}
+          ]
+        }
+      ]
+    },
+    gym: {
+      title: "💪 Encontro no Ginásio",
+      intros: [
+        "Na zona de pesos livres, alguém pediu-te ajuda para alternar séries e acabaram a conversar.",
+        "Depois de uma aula intensa, partilhaste dicas de treino com um/a colega do ginásio.",
+        "Na zona de alongamentos, começaram a falar sobre objetivos de treino e rotina diária."
+      ],
+      events: [
+        {
+          text: "Um treinador desafiou-te a tentar o teu recorde pessoal no treino de hoje.",
+          choices: [
+            { text: "🔥 Dar o máximo", effect: () => {
+              player.health = clamp(player.health + 2);
+              player.happiness = clamp(player.happiness + 4);
+              addEvent("Superaste o teu recorde pessoal no ginásio! 🏋️‍♂️", "positive");
+              showToast("Recorde batido!");
+            }},
+            { text: "🧘 Manter ritmo seguro", effect: () => {
+              player.health = clamp(player.health + 1);
+              addEvent("Fizeste um treino seguro e consistente. 💪", "positive");
+            }}
+          ]
+        }
+      ]
+    }
+  };
+
+  const cfg = venueInfo[venueType] || venueInfo.bar;
+  const isFriendEncounter = Math.random() < 0.74;
+
+  if (isFriendEncounter) {
+    const candidate = createVenueFriendCandidate(player);
+    const intro = randomFrom(cfg.intros);
+    modal.innerHTML = `
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="${escapeHTML(cfg.title)}">
+        <div class="modal-avatar">${renderAvatarImgHTML(candidate, false, candidate.name)}</div>
+        <h3 style="text-align: center;">${escapeHTML(cfg.title)}</h3>
+        <p class="muted" style="text-align: center; margin: 8px 0 12px;">${escapeHTML(intro)}</p>
+        <div class="panel" style="padding: 10px 12px; margin-bottom: 12px; background: var(--bg-color);">
+          <div class="info-row"><span>Nome</span><strong>${escapeHTML(candidate.name)} ${escapeHTML(candidate.surname)}</strong></div>
+          <div class="info-row"><span>Género / Idade</span><strong>${escapeHTML(candidate.sex)} · ${candidate.age} anos</strong></div>
+        </div>
+        <div class="modal-buttons">
+          <button type="button" class="primary-btn full-width" id="venueAcceptFriendBtn">🤝 Fazer Amizade</button>
+          <button type="button" class="secondary-btn full-width" id="venueSkipFriendBtn">👋 Apenas cumprimentar</button>
+        </div>
+      </div>
+    `;
+    modal.classList.remove("hidden");
+
+    $("venueAcceptFriendBtn").onclick = () => {
+      game.family.push(candidate);
+      player.happiness = clamp(player.happiness + 4);
+      addEvent(`Conheceste ${candidate.name} ${candidate.surname} (${candidate.age} anos) em "${cfg.title}" e ficaram amigos! 🤝`, "positive");
+      closeCustomModal();
+      saveGame();
+      renderGame();
+      showToast(`${candidate.name} adicionado/a aos Amigos!`);
+    };
+
+    $("venueSkipFriendBtn").onclick = () => {
+      closeCustomModal();
+      saveGame();
+      renderGame();
+    };
+    return;
+  }
+
+  const ev = randomFrom(cfg.events);
+  modal.innerHTML = `
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="${escapeHTML(cfg.title)}">
+      <h3>${escapeHTML(cfg.title)}</h3>
+      <p style="margin: 10px 0 14px; line-height: 1.45;">${escapeHTML(ev.text)}</p>
+      <div class="modal-buttons" id="venueEventBtns"></div>
+    </div>
+  `;
+  modal.classList.remove("hidden");
+  const btns = $("venueEventBtns");
+  ev.choices.forEach((c, idx) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `${idx === 0 ? "primary-btn" : "secondary-btn"} full-width`;
+    b.textContent = c.text;
+    b.onclick = () => {
+      c.effect();
+      closeCustomModal();
+      saveGame();
+      renderGame();
+    };
+    btns.appendChild(b);
+  });
+}
+
+function visitSocialVenue(venueType) {
+  const player = game.player;
+  if (player.prisonYears > 0) { showToast(`Estás na prisão (${player.prisonYears} ano(s) restantes).`); return; }
+
+  const rules = {
+    bar: { minAge: 18, cost: 18, label: "bar" },
+    club: { minAge: 18, cost: 30, label: "discoteca" },
+    football: { minAge: 10, cost: 25, label: "jogo de futebol" }
+  };
+  const cfg = rules[venueType];
+  if (!cfg) return;
+
+  if (player.age < cfg.minAge) {
+    showToast(`Precisas de ter pelo menos ${cfg.minAge} anos para ir a este local.`);
+    return;
+  }
+  if (player.bank < cfg.cost) {
+    showToast(`Precisas de ${money(cfg.cost)}.`);
+    return;
+  }
+
+  player.bank -= cfg.cost;
+  addFinanceEvent(`Saída (${cfg.label}): -${money(cfg.cost)}.`);
+  if ((player.socialHappinessCountThisYear || 0) < 4) {
+    player.socialHappinessCountThisYear = (player.socialHappinessCountThisYear || 0) + 1;
+    player.happiness = clamp(player.happiness + 3);
+  }
+  triggerVenueRandomEvent(venueType);
 }
 
 function showEventNotificationModal(title, message, btnText = "Continuar") {
@@ -1137,28 +1371,155 @@ function openIntimacyProtectionModal(person, { isCasual = false } = {}) {
   $("intimateUnprotectedBtn").onclick = () => resolveIntimacy(false);
 }
 
-function startCasualIntimacy() {
-  const player = game.player;
-  if (player.prisonYears > 0) { showToast("Indisponível enquanto estás na prisão."); return; }
-  if (player.age < 18) { showToast("Disponível apenas a partir dos 18 anos."); return; }
-  if (player.didCasualThisYear) { showToast("Já tiveste um encontro íntimo casual este ano."); return; }
+const SPARK_BIOS = [
+  "Adora concertos ao vivo, viagens espontâneas e café da manhã.",
+  "Entre ginásio e séries, procuro boa conversa e boas gargalhadas.",
+  "Cozinho bem aos fins de semana e adoro passeios ao fim da tarde.",
+  "Sempre pronto/a para um copo após o trabalho ou um plano diferente.",
+  "Amo música, cinema e conhecer sítios novos pela cidade.",
+  "Sem pressas, mas com vontade de conhecer alguém interessante."
+];
 
-  const sex = getCompatibleRomanceSex(player);
-  const age = clamp(player.age + randomNumber(-7, 7), 18, 78);
+function buildSparkProfile(sex) {
+  const player = game.player;
+  const age = clamp(player.age + randomNumber(-6, 7), 18, 75);
   const name = generateName(sex);
   const surname = randomFrom(sampleSurnames);
-  const tempId = createId("casual");
-  const tempPerson = {
-    id: tempId,
+  const id = createId("faisca");
+  return {
+    id,
     name,
     surname,
     age,
     sex,
+    bio: randomFrom(SPARK_BIOS),
     relation: "Encontro Casual",
-    avatarCustom: createNpcAvatarCustom(sex, tempId)
+    avatarCustom: createNpcAvatarCustom(sex, id)
+  };
+}
+
+function openSparkDatingApp() {
+  const player = game.player;
+  if (player.prisonYears > 0) { showToast("Indisponível enquanto estás na prisão."); return; }
+  if (player.age < 18) { showToast("App Faísca disponível apenas a partir dos 18 anos."); return; }
+
+  const modal = $("customModal");
+  if (!modal) return;
+
+  let selectedSex = getCompatibleRomanceSex(player);
+  let candidate = buildSparkProfile(selectedSex);
+
+  const renderSwipeCard = () => {
+    modal.innerHTML = `
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="App Faísca Encontros">
+        <h3 style="text-align:center; margin-bottom: 4px;">💘 Faísca · Encontros</h3>
+        <p class="muted" style="text-align:center; margin-bottom: 10px;">Escolhe quem queres conhecer em ${escapeHTML(player.city)}</p>
+
+        <div class="spark-gender-row">
+          <button type="button" class="spark-gender-btn${selectedSex === "Masculino" ? " active" : ""}" data-spark-sex="Masculino">👨 Masculino</button>
+          <button type="button" class="spark-gender-btn${selectedSex === "Feminino" ? " active" : ""}" data-spark-sex="Feminino">👩 Feminino</button>
+        </div>
+
+        <div class="spark-card">
+          <div class="spark-avatar">${renderAvatarImgHTML(candidate, false, candidate.name)}</div>
+          <h4 style="margin-bottom: 2px;">${escapeHTML(candidate.name)} ${escapeHTML(candidate.surname)}, ${candidate.age}</h4>
+          <small style="display:block; color:var(--text-muted); margin-bottom: 8px;">📍 ${escapeHTML(player.city)} · ${escapeHTML(candidate.sex)}</small>
+          <p class="muted" style="font-size: 0.84rem; line-height: 1.4;">"${escapeHTML(candidate.bio)}"</p>
+        </div>
+
+        <div class="spark-actions">
+          <button type="button" class="spark-pass-btn" id="sparkPassBtn">✕ Não tenho interesse</button>
+          <button type="button" class="spark-like-btn" id="sparkLikeBtn">💚 Tenho interesse</button>
+        </div>
+
+        <button type="button" class="small-btn full-width" style="margin-top: 10px;" onclick="closeCustomModal()">Fechar</button>
+      </div>
+    `;
+    modal.classList.remove("hidden");
+
+    modal.querySelectorAll("[data-spark-sex]").forEach(btn => {
+      btn.onclick = () => {
+        selectedSex = btn.dataset.sparkSex;
+        candidate = buildSparkProfile(selectedSex);
+        renderSwipeCard();
+      };
+    });
+
+    $("sparkPassBtn").onclick = () => {
+      candidate = buildSparkProfile(selectedSex);
+      renderSwipeCard();
+    };
+
+    $("sparkLikeBtn").onclick = () => {
+      const matchChance = clamp(0.62 + ((player.happiness - 50) * 0.002) + ((player.health - 50) * 0.001), 0.45, 0.85);
+      if (Math.random() > matchChance) {
+        modal.innerHTML = `
+          <div class="modal-card" role="dialog" aria-modal="true">
+            <div class="modal-avatar">${renderAvatarImgHTML(candidate, false, candidate.name)}</div>
+            <h3 style="text-align:center;">Sem correspondência</h3>
+            <p class="muted" style="text-align:center; margin: 8px 0 14px;">${escapeHTML(candidate.name)} não devolveu o interesse desta vez.</p>
+            <div class="modal-buttons">
+              <button type="button" class="primary-btn full-width" id="sparkNextAfterMissBtn">➡️ Ver Próximo Perfil</button>
+              <button type="button" class="small-btn full-width" onclick="closeCustomModal()">Fechar</button>
+            </div>
+          </div>
+        `;
+        $("sparkNextAfterMissBtn").onclick = () => {
+          candidate = buildSparkProfile(selectedSex);
+          renderSwipeCard();
+        };
+        return;
+      }
+
+      modal.innerHTML = `
+        <div class="modal-card" role="dialog" aria-modal="true">
+          <div class="modal-avatar">${renderAvatarImgHTML(candidate, false, candidate.name)}</div>
+          <h3 style="text-align:center; color: var(--success-color);">💘 Deu Match!</h3>
+          <p class="muted" style="text-align:center; margin: 8px 0 14px;">Tu e <strong>${escapeHTML(candidate.name)} ${escapeHTML(candidate.surname)}</strong> (${candidate.age} anos) têm interesse mútuo!</p>
+          <div class="modal-buttons">
+            <button type="button" class="primary-btn full-width" id="sparkIntimateNowBtn">💋 Marcar Encontro Íntimo</button>
+            <button type="button" class="secondary-btn full-width" id="sparkAddFriendBtn">🤝 Adicionar aos Amigos</button>
+            <button type="button" class="small-btn full-width" id="sparkContinueBtn">➡️ Continuar na Faísca</button>
+          </div>
+        </div>
+      `;
+
+      $("sparkIntimateNowBtn").onclick = () => {
+        openIntimacyProtectionModal(candidate, { isCasual: true });
+      };
+
+      $("sparkAddFriendBtn").onclick = () => {
+        const friendMember = createFamilyMember({
+          id: candidate.id,
+          name: candidate.name,
+          surname: candidate.surname,
+          relation: "Amigo/a",
+          age: candidate.age,
+          sex: candidate.sex,
+          maritalStatus: "Solteiro/a",
+          relationship: randomNumber(58, 76),
+          avatarCustom: candidate.avatarCustom
+        });
+        game.family.push(friendMember);
+        addEvent(`Deu match na Faísca com ${candidate.name} ${candidate.surname} e adicionaste aos Amigos! 🤝💘`, "positive");
+        saveGame();
+        renderGame();
+        closeCustomModal();
+        showToast(`${candidate.name} adicionado/a aos Amigos!`);
+      };
+
+      $("sparkContinueBtn").onclick = () => {
+        candidate = buildSparkProfile(selectedSex);
+        renderSwipeCard();
+      };
+    };
   };
 
-  openIntimacyProtectionModal(tempPerson, { isCasual: true });
+  renderSwipeCard();
+}
+
+function startCasualIntimacy() {
+  openSparkDatingApp();
 }
 
 function proposeMarriage(memberId) {
@@ -1400,9 +1761,29 @@ function reconcileWithEx(memberId) {
     showToast("A relação precisa de estar em pelo menos 55% para reconciliar.");
     return;
   }
-  const hasPartner = game.family.some(f => f.alive && f.id !== member.id && ["Namorado", "Namorada", "Esposa", "Marido", "Cônjuge"].includes(f.relation));
-  if (hasPartner) {
-    showToast("Já tens um relacionamento ativo neste momento.");
+
+  if (member.relation === "Ex-Amante") {
+    const activeLover = getActiveLover();
+    if (activeLover && activeLover.id !== member.id) {
+      showToast(`Já tens um caso com ${activeLover.name}. Termina-o primeiro!`);
+      return;
+    }
+    member.inPast = false;
+    member.relation = "Amante";
+    member.maritalStatus = "Caso secreto";
+    member.relationship = clamp(member.relationship + 10);
+    player.happiness = clamp(player.happiness + 8);
+    addEvent(`Reataste o caso secreto com ${member.name} ${member.surname}! 🔥`, "neutral");
+    showToast(`Voltaste a envolver-te com ${member.name}!`);
+    closeCustomModal();
+    saveGame();
+    renderGame();
+    return;
+  }
+
+  const activePartner = getActiveOfficialPartner();
+  if (activePartner && activePartner.id !== member.id) {
+    showToast(`Já tens uma relação com ${activePartner.name}. Termina-a primeiro!`);
     return;
   }
 
@@ -1498,11 +1879,14 @@ function openFamilyInteractionModal(memberId) {
   }
 
   const player = game.player;
+  const isFriend = member.relation === "Amigo/a";
   const isPartner = ["Namorado", "Namorada", "Esposa", "Marido", "Cônjuge"].includes(member.relation);
   const isLover = member.relation === "Amante";
   const isCasualPast = member.relation === "Encontro Casual";
   const isEx = ["Ex-Parceiro/a", "Ex-Cônjuge", "Ex-Amante"].includes(member.relation);
   const isRomantic = isPartner || isLover || isCasualPast;
+  const canAskDate = isFriend && player.age >= 16 && member.age >= 16;
+  const canAskLover = isFriend && player.age >= 18 && member.age >= 18;
   const canMarry = isPartner && !["Esposa", "Marido", "Cônjuge"].includes(member.relation) && player.age >= 18 && member.age >= 18;
   const canIntimate = isRomantic && player.age >= 18 && member.age >= 18;
   const canAdopt = isPartner && player.age >= 18 && member.age >= 18 && member.sex === player.sex;
@@ -1524,6 +1908,8 @@ function openFamilyInteractionModal(memberId) {
       <div class="modal-buttons">
         <button class="primary-btn full-width" onclick="interactFamily('${member.id}', 'talk')">💬 Conversar / Passar Tempo</button>
         <button class="secondary-btn full-width" onclick="interactFamily('${member.id}', 'gift')">🎁 Dar Presente</button>
+        ${canAskDate ? `<button class="primary-btn full-width" onclick="askFriendToDate('${member.id}')">💘 Pedir em Namoro</button>` : ""}
+        ${canAskLover ? `<button class="secondary-btn full-width" onclick="askFriendToBeLover('${member.id}')">🔥 Convidar para Amante</button>` : ""}
         ${canIntimate ? `<button class="primary-btn full-width" onclick="interactFamily('${member.id}', 'intimate')">❤️ Ter Relação Íntima</button>` : ""}
         ${hasKnownSti ? `<button class="secondary-btn full-width" onclick="treatPartnerSti('${member.id}')">💊 Pagar Tratamento (${money(member.sti.cost || 180)})</button>` : ""}
         ${canAdopt ? `<button class="secondary-btn full-width" onclick="adoptChildWithPartner('${member.id}')">👶 Adotar Filho/a</button>` : ""}
@@ -1760,10 +2146,6 @@ function renderPeople() {
 
 function doLifestyleActivity(type) {
   const player = game.player;
-  if (player.didLifestyleActionThisYear) {
-    showToast("Já fizeste uma atividade de estilo de vida este ano.");
-    return;
-  }
   if (player.prisonYears > 0 && type !== "gym") {
     showToast(`Estás na prisão (${player.prisonYears} ano(s) restantes).`);
     return;
@@ -1774,12 +2156,29 @@ function doLifestyleActivity(type) {
     const cost = player.prisonYears > 0 ? 0 : 60;
     if (player.bank < cost) { showToast(`Precisas de ${money(cost)}.`); return; }
     player.bank -= cost;
-    player.health = clamp(player.health + 8);
-    player.happiness = clamp(player.happiness + 4);
-    player.didLifestyleActionThisYear = true;
-    addEvent(player.prisonYears > 0 ? "Treinaste no pátio da prisão! 💪" : "Treinaste no ginásio e melhoraste a forma física! 💪", "positive");
-    showToast("Saúde +8%");
-  } else if (type === "vacation") {
+    if (cost > 0) addFinanceEvent(`Ginásio: -${money(cost)}.`);
+    if (!player.gymTrainedThisYear) {
+      player.gymTrainedThisYear = true;
+      player.health = clamp(player.health + 8);
+      player.happiness = clamp(player.happiness + 4);
+      addEvent(player.prisonYears > 0 ? "Treinaste no pátio da prisão! 💪" : "Treinaste no ginásio e melhoraste a forma física! 💪", "positive");
+      showToast("Saúde +8%");
+    } else {
+      addEvent("Foste treinar outra vez ao ginásio! 💪", "positive");
+    }
+    saveGame();
+    renderGame();
+    if (!(player.prisonYears > 0) && Math.random() < 0.72) {
+      triggerVenueRandomEvent("gym");
+    }
+    return;
+  }
+
+  if (player.didLifestyleActionThisYear) {
+    showToast("Já fizeste esta atividade de estilo de vida este ano.");
+    return;
+  }
+  if (type === "vacation") {
     const cost = 350;
     if (player.bank < cost) { showToast(`Precisas de ${money(cost)}.`); return; }
     player.bank -= cost;
@@ -2595,6 +2994,8 @@ function processAnnualRollover() {
   player.workedHardThisYear = false;
   player.askedRaiseThisYear = false;
   player.didLifestyleActionThisYear = false;
+  player.gymTrainedThisYear = false;
+  player.socialHappinessCountThisYear = 0;
   player.metPersonThisYear = false;
   player.hadChildThisYear = false;
   player.didCasualThisYear = false;
