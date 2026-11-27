@@ -111,7 +111,7 @@ function buildPortraitEntries(idPrefix, filePrefix, skinCodes, padDigits = 3) {
     return {
       id: `${idPrefix}_${num}`,
       label: `${PORTRAIT_SKIN_LABELS[skinTone]} · #${num}`,
-      src: `/src/assets/images/portraits/${filePrefix}_${String(num).padStart(padDigits, "0")}.jpg`,
+      src: `src/assets/images/portraits/${filePrefix}_${String(num).padStart(padDigits, "0")}.jpg`,
       skinTone
     };
   });
