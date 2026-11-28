@@ -98,16 +98,19 @@ function startGame() {
     orientation,
     country,
     city,
+    originCountry: country,
+    originCity: city,
     avatarCustom,
     age: 0, alive: true,
     health: 100, happiness: 80,
-    education: "Sem escolaridade", educationLevel: 0,
+    education: "Sem escolaridade", educationLevel: 0, secondaryArea: null,
     job: "", salary: 0, bank: 1000, debt: 0, personalDebt: 0, expenses: 0,
     licenses: { carB: false, bikeAM: false, bikeA1: false, bikeA2: false, bikeA: false },
     bankAccount: null, activeRental: null,
     illness: null,
     hasHealthInsurance: false,
     prisonYears: 0,
+    prisonMonths: 0,
     criminalRecord: false,
     cleanYears: 0,
     jackpotWon: false,
@@ -115,8 +118,15 @@ function startGame() {
   };
 
   game = {
-    player, family: [], socialPeople: [], events: [], financeHistory: [], localNews: [],
-    properties: [], marketListings: [], businesses: [], vehicles: [],
+    player, family: [], socialPeople: [],
+    schoolRoster: [], schoolRosterKey: "", schoolRosterYear: new Date().getFullYear(),
+    workRoster: [], workRosterKey: "", workRosterYear: new Date().getFullYear(),
+    events: [], financeHistory: [], localNews: [],
+    properties: [], landPlots: [], intlRealEstateListings: {}, landMarket: {}, realEstateUi: null,
+    marketListings: [], businesses: [], businessMarket: [], vehicles: [],
+    investments: typeof initInvestmentsState === "function" ? initInvestmentsState() : null,
+    sports: typeof initSportsState === "function" ? initSportsState() : null,
+    worldMarketEvent: null,
     generation: 1,
     year: new Date().getFullYear(),
     month: 0,
@@ -126,7 +136,11 @@ function startGame() {
   };
 
   initializeEducation(player);
+  if (typeof ensureSchoolRoster === "function") ensureSchoolRoster();
   generateYearlyMarket();
+  if (typeof generateBusinessMarket === "function") {
+    game.businessMarket = generateBusinessMarket();
+  }
   if (typeof generateYearlyCareerOffers === "function") {
     generateYearlyCareerOffers();
   }

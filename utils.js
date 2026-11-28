@@ -47,6 +47,19 @@ function money(value) {
   }).format((Number(value) || 0) * getPriceFactor());
 }
 
+function formatAssetPrice(value) {
+  const country = game ? game.player.country : "Portugal";
+  const currData = worldCountriesDatabase[country] || { currency: "EUR", symbol: "€" };
+  const converted = (Number(value) || 0) * getPriceFactor();
+  const digits = Math.abs(converted) < 10 ? 2 : (Math.abs(converted) < 100 ? 1 : 0);
+  return new Intl.NumberFormat("pt-PT", {
+    style: "currency",
+    currency: currData.currency,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits
+  }).format(converted);
+}
+
 function clamp(value, min = 0, max = 100) {
   return Math.max(min, Math.min(max, value));
 }
@@ -73,12 +86,14 @@ function showToast(message) {
 function getTotalWealth() {
   const player = game.player;
   const propsVal = (game.properties || []).reduce((sum, p) => sum + (p.value || 0), 0);
+  const landVal = (game.landPlots || []).reduce((sum, l) => sum + (l.value || 0), 0);
   const vehVal = (game.vehicles || []).reduce((sum, v) => sum + (v.value || 0), 0);
   const bizVal = (game.businesses || []).reduce((sum, b) => {
     const val = typeof getBusinessSellValue === "function" ? getBusinessSellValue(b) : Math.round((b.investment || 0) * 0.7);
     return sum + val;
   }, 0);
-  return player.bank + propsVal + vehVal + bizVal - player.debt;
+  const invVal = typeof getTotalInvestmentsValue === "function" ? getTotalInvestmentsValue() : 0;
+  return player.bank + propsVal + landVal + vehVal + bizVal + invVal - player.debt;
 }
 
 function addEvent(message, type = "neutral") {
@@ -141,17 +156,29 @@ function unlockTrophy(id) {
   return true;
 }
 
-function getHouseSVG(type) {
-  if (type === "studio") {
-    return `<svg viewBox="0 0 120 80" class="house-illustration"><rect x="30" y="25" width="60" height="45" rx="4" fill="#3b82f6"/><polygon points="25,25 60,8 95,25" fill="#1d4ed8"/><rect x="52" y="45" width="16" height="25" fill="#93c5fd"/><rect x="36" y="34" width="12" height="12" fill="#fde047"/></svg>`;
-  }
-  if (type === "apartment") {
-    return `<svg viewBox="0 0 120 80" class="house-illustration"><rect x="25" y="12" width="70" height="58" rx="3" fill="#6366f1"/><rect x="35" y="20" width="14" height="12" fill="#fef08a"/><rect x="71" y="20" width="14" height="12" fill="#fef08a"/><rect x="35" y="38" width="14" height="12" fill="#fef08a"/><rect x="71" y="38" width="14" height="12" fill="#fef08a"/><rect x="52" y="52" width="16" height="18" fill="#c7d2fe"/></svg>`;
-  }
-  if (type === "house") {
-    return `<svg viewBox="0 0 120 80" class="house-illustration"><rect x="18" y="30" width="84" height="40" rx="3" fill="#10b981"/><polygon points="12,30 60,8 108,30" fill="#047857"/><rect x="52" y="45" width="16" height="25" fill="#d1fae5"/><rect x="26" y="40" width="16" height="14" fill="#fef08a"/><rect x="78" y="40" width="16" height="14" fill="#fef08a"/></svg>`;
-  }
-  return `<svg viewBox="0 0 120 80" class="house-illustration"><rect x="10" y="28" width="100" height="42" rx="4" fill="#f59e0b"/><polygon points="5,28 60,5 115,28" fill="#b45309"/><rect x="50" y="42" width="20" height="28" fill="#fef3c7"/><rect x="20" y="36" width="18" height="14" fill="#fef08a"/><rect x="82" y="36" width="18" height="14" fill="#fef08a"/></svg>`;
+function getHouseSVG(typeOrProp, isLarge = false, customSrc = null) {
+  const type = typeof typeOrProp === "object" && typeOrProp ? typeOrProp.type : typeOrProp;
+  const resolvedCustom = customSrc || (typeof typeOrProp === "object" && typeOrProp ? typeOrProp.customImage : null);
+  const media = resolvedCustom
+    ? { src: resolvedCustom, objPos: "50% 50%", scale: "1.0" }
+    : ((typeof REALISTIC_PROPERTY_MEDIA !== "undefined" && REALISTIC_PROPERTY_MEDIA[type])
+      || { src: "src/assets/images/properties/house_villa.jpg", objPos: "50% 50%", scale: "1.0" });
+  const cls = isLarge ? "house-illustration large" : "house-illustration";
+  const styleAttr = `object-position: ${media.objPos || "50% 50%"}; transform: scale(${media.scale || "1.0"});`;
+  return `<div class="${cls}"><img src="${escapeHTML(media.src)}" alt="${escapeHTML(type || "imóvel")}" referrerpolicy="no-referrer" loading="lazy" style="${styleAttr}"></div>`;
+}
+
+function getVehicle3DSVG(kind, visual = "toyota_yaris", color = "#3b82f6") {
+  const isBike = kind === "bike";
+  const catalog = typeof REALISTIC_VEHICLE_MEDIA !== "undefined"
+    ? (isBike ? REALISTIC_VEHICLE_MEDIA.bike : REALISTIC_VEHICLE_MEDIA.car)
+    : null;
+  const fallback = isBike
+    ? { src: "src/assets/images/vehicles/bike_yamaha_aerox.jpg", filter: "none" }
+    : { src: "src/assets/images/vehicles/car_toyota_yaris.jpg", filter: "none" };
+  const media = (catalog && catalog[visual]) || fallback;
+  const filterStyle = media.filter && media.filter !== "none" ? `filter: ${media.filter};` : "";
+  return `<img src="${escapeHTML(media.src)}" alt="${escapeHTML(visual || kind)}" class="vehicle-3d-img" referrerpolicy="no-referrer" loading="lazy" style="${filterStyle}">`;
 }
 
 function closeCustomModal() {

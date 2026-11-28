@@ -140,6 +140,22 @@ const AVATAR_PORTRAIT_CATALOG = {
   }
 };
 
+// 100 retratos exclusivos por género apenas para NPCs (o jogador nunca os pode escolher para si)
+const AVATAR_NPC_PORTRAIT_CATALOG = {
+  Masculino: buildPortraitEntries(
+    "npc_male",
+    "nm",
+    "DLLDDTTLLLLTLTLDLLDDLDLDLLLTTTDLLDTTDLTLLDDTTTTTDTTTTTTTTTTTDTTTDDLTTTTTTLTDTDLTTDDDDTTDTTDTTTDTDTDD",
+    3
+  ),
+  Feminino: buildPortraitEntries(
+    "npc_female",
+    "nf",
+    "FTDTTLLTDTTFTTDTLTDLTTTDLDLLDLLTTDLDDTLFDTDDFLDDDDTDDTDFDDLDLDLTDTDLDTTDTLLFLTDLTTTTLLLLLLDLTDLLLLTL",
+    3
+  )
+};
+
 const VALID_MOUTHS = ["default", "smile", "twinkle", "serious", "concerned", "sad", "eating", "grimace", "disbelief", "screamFace", "tongue", "vomit"];
 
 const worldCountriesDatabase = {
@@ -212,12 +228,20 @@ const sampleSurnames = ["Silva", "Santos", "Ferreira", "Pereira", "Oliveira", "C
 const streetNames = ["Rua das Flores", "Avenida da Liberdade", "Travessa do Sol", "Alameda dos Oceanos", "Rua da Bela Vista", "Praceta das Oliveiras", "Avenida Central", "Rua do Miradouro"];
 
 const propertyTemplates = [
+  { title: "Micro-Estúdio Urbano", type: "micro", buyPrice: 48000, rentMonthly: 360, happiness: 3 },
   { title: "Estúdio T0 Acolhedor", type: "studio", buyPrice: 75000, rentMonthly: 480, happiness: 4 },
+  { title: "Loft Industrial T1", type: "loft", buyPrice: 118000, rentMonthly: 660, happiness: 7 },
   { title: "Apartamento T1 Moderno", type: "apartment", buyPrice: 135000, rentMonthly: 720, happiness: 8 },
-  { title: "Apartamento T2 Familiar", type: "apartment", buyPrice: 195000, rentMonthly: 950, happiness: 12 },
-  { title: "Moradia Geminada T3", type: "house", buyPrice: 310000, rentMonthly: 1350, happiness: 18 },
+  { title: "Apartamento T2 Familiar", type: "apartment_t2", buyPrice: 195000, rentMonthly: 950, happiness: 12 },
+  { title: "Apartamento T3 Panorâmico", type: "apartment_lux", buyPrice: 285000, rentMonthly: 1320, happiness: 16 },
+  { title: "Duplex Contemporâneo", type: "duplex", buyPrice: 345000, rentMonthly: 1580, happiness: 20 },
+  { title: "Penthouse com Terraço", type: "penthouse", buyPrice: 540000, rentMonthly: 2300, happiness: 27 },
+  { title: "Moradia Geminada T3", type: "townhouse", buyPrice: 310000, rentMonthly: 1350, happiness: 18 },
+  { title: "Vivenda Rústica de Campo", type: "cottage", buyPrice: 260000, rentMonthly: 1120, happiness: 17 },
   { title: "Moradia Isolada com Jardim", type: "house", buyPrice: 480000, rentMonthly: 1900, happiness: 24 },
-  { title: "Mansão de Luxo Vista Mar", type: "mansion", buyPrice: 950000, rentMonthly: 3500, happiness: 35 }
+  { title: "Villa Moderna com Piscina", type: "villa", buyPrice: 720000, rentMonthly: 2800, happiness: 31 },
+  { title: "Mansão de Luxo Vista Mar", type: "mansion", buyPrice: 950000, rentMonthly: 3500, happiness: 35 },
+  { title: "Palacete Privado de Luxo", type: "palace", buyPrice: 1850000, rentMonthly: 6200, happiness: 44 }
 ];
 
 const licenseRules = {
@@ -229,17 +253,31 @@ const licenseRules = {
 };
 
 const availableCars = [
-  { name: "Yaris City", brand: "Toyo", price: 2500, annualCost: 450, reqLicense: "carB" },
-  { name: "Golf GTI", brand: "Volks", price: 12000, annualCost: 750, reqLicense: "carB" },
-  { name: "Série 3 Desportivo", brand: "BWM", price: 28000, annualCost: 1300, reqLicense: "carB" }
+  { id: "car_toyota_yaris", name: "Yaris", brand: "Toyota", visual: "toyota_yaris", color: "#2563eb", price: 6500, annualCost: 480, reqLicense: "carB", category: "Utilitário" },
+  { id: "car_fiat_500", name: "500", brand: "Fiat", visual: "fiat_500", color: "#fb7185", price: 8200, annualCost: 520, reqLicense: "carB", category: "Citadino" },
+  { id: "car_renault_clio", name: "Clio", brand: "Renault", visual: "renault_clio", color: "#dc2626", price: 9800, annualCost: 620, reqLicense: "carB", category: "Compacto" },
+  { id: "car_vw_golf_gti", name: "Golf GTI", brand: "Volkswagen", visual: "vw_golf_gti", color: "#0f172a", price: 22500, annualCost: 920, reqLicense: "carB", category: "Desportivo" },
+  { id: "car_tesla_model3", name: "Model 3", brand: "Tesla", visual: "tesla_model3", color: "#f8fafc", price: 34000, annualCost: 700, reqLicense: "carB", category: "Elétrico" },
+  { id: "car_bmw_3series", name: "Série 3", brand: "BMW", visual: "bmw_3series", color: "#1d4ed8", price: 38000, annualCost: 1350, reqLicense: "carB", category: "Berlina" },
+  { id: "car_audi_q7", name: "Q7", brand: "Audi", visual: "audi_q7", color: "#64748b", price: 54000, annualCost: 1650, reqLicense: "carB", category: "SUV Familiar" },
+  { id: "car_mercedes_eclass", name: "Classe E", brand: "Mercedes-Benz", visual: "mercedes_eclass", color: "#cbd5e1", price: 62000, annualCost: 1850, reqLicense: "carB", category: "Executivo" },
+  { id: "car_porsche_911", name: "911 Carrera", brand: "Porsche", visual: "porsche_911", color: "#eab308", price: 118000, annualCost: 3100, reqLicense: "carB", category: "Coupé GT" },
+  { id: "car_range_rover", name: "Autobiography", brand: "Range Rover", visual: "range_rover", color: "#14532d", price: 135000, annualCost: 3600, reqLicense: "carB", category: "SUV Luxo" },
+  { id: "car_ferrari_f8", name: "F8 Tributo", brand: "Ferrari", visual: "ferrari_f8", color: "#dc2626", price: 245000, annualCost: 6500, reqLicense: "carB", category: "Supercarro" },
+  { id: "car_rolls_phantom", name: "Phantom", brand: "Rolls-Royce", visual: "rolls_phantom", color: "#1e1b4b", price: 410000, annualCost: 8900, reqLicense: "carB", category: "Luxo Presidencial" }
 ];
 
 const availableBikes = [
-  { name: "Scooter Urban 50", brand: "Yamah", cc: "50cc", price: 1800, annualCost: 200, reqLicense: "bikeAM" },
-  { name: "CBR 125R", brand: "Hona", cc: "125cc", price: 3400, annualCost: 320, reqLicense: "bikeA1" },
-  { name: "Ninja 400 Sport", brand: "Kawas", cc: "400cc", price: 6200, annualCost: 480, reqLicense: "bikeA2" },
-  { name: "Monster 821 Naked", brand: "Ducati", cc: "821cc", price: 10500, annualCost: 700, reqLicense: "bikeA2" },
-  { name: "R1 Superbike", brand: "Yamah", cc: "1000cc", price: 17500, annualCost: 1100, reqLicense: "bikeA" }
+  { id: "bike_yamaha_aerox", name: "Aerox 50", brand: "Yamaha", visual: "yamaha_aerox", color: "#38bdf8", cc: "50cc", price: 2100, annualCost: 200, reqLicense: "bikeAM" },
+  { id: "bike_vespa_primavera", name: "Primavera 50", brand: "Vespa", visual: "vespa_primavera", color: "#2dd4bf", cc: "50cc", price: 3200, annualCost: 230, reqLicense: "bikeAM" },
+  { id: "bike_honda_cbr125", name: "CBR 125R", brand: "Honda", visual: "honda_cbr125", color: "#dc2626", cc: "125cc", price: 3900, annualCost: 320, reqLicense: "bikeA1" },
+  { id: "bike_ktm_duke125", name: "125 Duke", brand: "KTM", visual: "ktm_duke125", color: "#f97316", cc: "125cc", price: 4600, annualCost: 360, reqLicense: "bikeA1" },
+  { id: "bike_kawasaki_ninja400", name: "Ninja 400", brand: "Kawasaki", visual: "kawasaki_ninja400", color: "#16a34a", cc: "400cc", price: 6800, annualCost: 490, reqLicense: "bikeA2" },
+  { id: "bike_yamaha_mt07", name: "MT-07", brand: "Yamaha", visual: "yamaha_mt07", color: "#1e3a8a", cc: "689cc", price: 8200, annualCost: 590, reqLicense: "bikeA2" },
+  { id: "bike_harley_iron883", name: "Iron 883", brand: "Harley-Davidson", visual: "harley_iron883", color: "#1e293b", cc: "883cc", price: 11200, annualCost: 720, reqLicense: "bikeA2" },
+  { id: "bike_ducati_monster", name: "Monster 821", brand: "Ducati", visual: "ducati_monster", color: "#b91c1c", cc: "821cc", price: 12400, annualCost: 760, reqLicense: "bikeA2" },
+  { id: "bike_bmw_r1250gs", name: "R 1250 GS", brand: "BMW", visual: "bmw_r1250gs", color: "#2563eb", cc: "1250cc", price: 18500, annualCost: 980, reqLicense: "bikeA" },
+  { id: "bike_yamaha_r1", name: "YZF-R1", brand: "Yamaha", visual: "yamaha_r1", color: "#1d4ed8", cc: "1000cc", price: 20500, annualCost: 1150, reqLicense: "bikeA" }
 ];
 
 const universityCourses = [
@@ -1216,3 +1254,952 @@ const localNewsTemplates = {
     })
   ]
 };
+
+const BUSINESS_TYPES = [
+  { id: "cafe", icon: "☕", label: "Cafetaria & Pastelaria", minInv: 1200, baseYield: 0.24, risk: 0.14, desc: "Fluxo diário estável de clientes e margens rápidas." },
+  { id: "restaurant", icon: "🍽️", label: "Restaurante & Bar", minInv: 3500, baseYield: 0.28, risk: 0.22, desc: "Alta procura noturna e eventos, exige boa equipa." },
+  { id: "retail", icon: "🛒", label: "Loja & Mini-Mercado", minInv: 2500, baseYield: 0.23, risk: 0.15, desc: "Comércio local com vendas recorrentes todo o ano." },
+  { id: "gym_biz", icon: "💪", label: "Ginásio & Bem-estar", minInv: 5000, baseYield: 0.26, risk: 0.16, desc: "Subscrições mensais e personal training." },
+  { id: "tech_saas", icon: "💻", label: "Startup Tech / Software", minInv: 6000, baseYield: 0.36, risk: 0.30, desc: "Grande escalabilidade e valorização acelerada." },
+  { id: "ecommerce", icon: "🛍️", label: "Marca de Moda & E-Commerce", minInv: 2200, baseYield: 0.30, risk: 0.24, desc: "Vendas online globais com forte impacto de marketing." },
+  { id: "logistics", icon: "🚚", label: "Logística & Transportes", minInv: 7500, baseYield: 0.27, risk: 0.18, desc: "Frotas e entregas comerciais para outras empresas." },
+  { id: "agency", icon: "🎬", label: "Agência Criativa & Mídia", minInv: 3000, baseYield: 0.29, risk: 0.21, desc: "Produção de campanhas, vídeo e design." },
+  { id: "hotel", icon: "🏨", label: "Hotel Boutique & Turismo", minInv: 15000, baseYield: 0.28, risk: 0.20, desc: "Turismo premium com forte retorno sazonal." },
+  { id: "realestate", icon: "🏗️", label: "Construtora & Imobiliária", minInv: 20000, baseYield: 0.31, risk: 0.24, desc: "Obras e mediação imobiliária de alto valor." },
+  { id: "clinic", icon: "⚕️", label: "Clínica Médica Privada", minInv: 14000, baseYield: 0.29, risk: 0.13, desc: "Serviços de saúde privados de procura constante." },
+  { id: "factory", icon: "🏭", label: "Fábrica & Indústria", minInv: 25000, baseYield: 0.32, risk: 0.22, desc: "Produção industrial em larga escala." }
+];
+
+const BUSINESS_OPTIONS_CATALOG = [
+  { id: "marketing", icon: "📣", label: "Marketing Digital Ativo", desc: "+12% receita anual · +reputação", yieldDelta: 0.04, costAnnual: 280 },
+  { id: "online", icon: "📦", label: "Loja Online & Entregas", desc: "+14% vendas à distância", yieldDelta: 0.045, costAnnual: 320 },
+  { id: "insurance", icon: "🛡️", label: "Seguro Empresarial", desc: "Protege lucros contra crises e multas", yieldDelta: -0.015, costAnnual: 220, protectsRisk: true },
+  { id: "loyalty", icon: "⭐", label: "Cartão Fidelização", desc: "Estabiliza clientes e +reputação", yieldDelta: 0.025, costAnnual: 140 },
+  { id: "training", icon: "🎓", label: "Formação da Equipa", desc: "+produtividade e +qualidade", yieldDelta: 0.035, costAnnual: 240 },
+  { id: "extended", icon: "🌙", label: "Horário Alargado", desc: "+9% faturação · exige equipa", yieldDelta: 0.03, costAnnual: 190 }
+];
+
+const BUSINESS_MARKET_TEMPLATES = [
+  { name: "Café Central da Praça", typeId: "cafe", price: 3200, staff: 3, rep: 68 },
+  { name: "Padaria & Doçaria Dourada", typeId: "cafe", price: 4800, staff: 5, rep: 74 },
+  { name: "Bistrô Sabores do Mar", typeId: "restaurant", price: 9500, staff: 7, rep: 71 },
+  { name: "Burger & Craft Beer House", typeId: "restaurant", price: 12400, staff: 9, rep: 76 },
+  { name: "Mercado Expresso Bairro", typeId: "retail", price: 6400, staff: 4, rep: 66 },
+  { name: "Super Loja TudoCasa", typeId: "retail", price: 14200, staff: 10, rep: 72 },
+  { name: "IronFit Club 24h", typeId: "gym_biz", price: 11800, staff: 6, rep: 75 },
+  { name: "Studio Pilates & Wellness", typeId: "gym_biz", price: 8200, staff: 4, rep: 79 },
+  { name: "CloudPulse App Labs", typeId: "tech_saas", price: 18500, staff: 8, rep: 73 },
+  { name: "Nexo IA Soluções", typeId: "tech_saas", price: 32000, staff: 14, rep: 80 },
+  { name: "Atelier Urbano Store", typeId: "ecommerce", price: 5400, staff: 3, rep: 69 },
+  { name: "LuxWear Collection", typeId: "ecommerce", price: 13900, staff: 7, rep: 77 },
+  { name: "RápidoJá Entregas", typeId: "logistics", price: 16500, staff: 11, rep: 70 },
+  { name: "TransEuropa Cargas", typeId: "logistics", price: 28000, staff: 18, rep: 74 },
+  { name: "Estúdio Prisma Criativo", typeId: "agency", price: 7900, staff: 5, rep: 72 },
+  { name: "Miramar Boutique Hotel", typeId: "hotel", price: 42000, staff: 16, rep: 82 },
+  { name: "Alojamentos Sol & Mar", typeId: "hotel", price: 24500, staff: 9, rep: 75 },
+  { name: "Horizonte Engenharia & Obras", typeId: "realestate", price: 55000, staff: 22, rep: 78 },
+  { name: "Clínica Vida Plena", typeId: "clinic", price: 36000, staff: 12, rep: 84 },
+  { name: "EcoPack Indústria Verde", typeId: "factory", price: 68000, staff: 30, rep: 79 }
+];
+
+const INVESTMENTS_CATALOG = {
+  stocks: [
+    { id: "stk_aether", ticker: "AETH", name: "Aether Tech", sector: "tech", basePrice: 145, volatility: 0.08, icon: "💻" },
+    { id: "stk_lusovolt", ticker: "LVLT", name: "LusoVolt Energia", sector: "energy", basePrice: 68, volatility: 0.06, icon: "⚡" },
+    { id: "stk_medvida", ticker: "MDVD", name: "MedVida Pharma", sector: "health", basePrice: 112, volatility: 0.055, icon: "🧬" },
+    { id: "stk_atlantico", ticker: "ATLB", name: "Atlântico Finanças", sector: "finance", basePrice: 54, volatility: 0.065, icon: "🏦" },
+    { id: "stk_velox", ticker: "VLOX", name: "Velox Mobilidade EV", sector: "auto", basePrice: 89, volatility: 0.09, icon: "🚘" },
+    { id: "stk_globalmart", ticker: "GLBM", name: "GlobalMart Retalho", sector: "retail", basePrice: 42, volatility: 0.05, icon: "🛒" }
+  ],
+  nfts: [
+    { id: "nft_pixelkings", ticker: "PXKG", name: "Pixel Kings Club", sector: "nft", basePrice: 320, volatility: 0.16, icon: "👑" },
+    { id: "nft_cybercats", ticker: "CYCT", name: "Cyber Cats #01", sector: "nft", basePrice: 185, volatility: 0.18, icon: "🐱" },
+    { id: "nft_astronauts", ticker: "ASTR", name: "Astro Legends", sector: "nft", basePrice: 540, volatility: 0.15, icon: "🧑‍🚀" },
+    { id: "nft_artblocks", ticker: "ARTB", name: "GeoArt Edition", sector: "nft", basePrice: 140, volatility: 0.14, icon: "🎨" },
+    { id: "nft_metaland", ticker: "META", name: "MetaLand Lote VIP", sector: "nft", basePrice: 880, volatility: 0.17, icon: "🌐" }
+  ],
+  cryptos: [
+    { id: "cry_btc", ticker: "BTC", name: "Bitcoin", sector: "crypto", basePrice: 48000, volatility: 0.12, icon: "₿" },
+    { id: "cry_eth", ticker: "ETH", name: "Ethereum", sector: "crypto", basePrice: 2650, volatility: 0.13, icon: "♦️" },
+    { id: "cry_sol", ticker: "SOL", name: "Solana", sector: "crypto", basePrice: 135, volatility: 0.17, icon: "☀️" },
+    { id: "cry_str", ticker: "STR", name: "StarCoin", sector: "crypto", basePrice: 18, volatility: 0.21, icon: "⭐" },
+    { id: "cry_doge", ticker: "DOGE", name: "DogeMoon", sector: "crypto", basePrice: 0.25, volatility: 0.24, icon: "🐕" }
+  ]
+};
+
+const WORLD_MARKET_EVENTS = [
+  {
+    id: "ai_boom",
+    title: "Avanço global em Inteligência Artificial impulsiona tecnologia",
+    tone: "positive",
+    newsCategory: "📈 Economia",
+    impacts: { tech: 0.14, crypto: 0.08, auto: 0.06, nft: 0.04 }
+  },
+  {
+    id: "inflation_shock",
+    title: "Subida da inflação e dos juros abala bolsas e consumo",
+    tone: "negative",
+    newsCategory: "📉 Mercados",
+    impacts: { tech: -0.09, retail: -0.08, finance: 0.05, crypto: -0.10, nft: -0.12 }
+  },
+  {
+    id: "crypto_etf",
+    title: "Aprovação de fundos institucionais atrai biliões para Criptomoedas",
+    tone: "positive",
+    newsCategory: "🪙 Cripto",
+    impacts: { crypto: 0.20, nft: 0.11, finance: 0.04 }
+  },
+  {
+    id: "crypto_hack",
+    title: "Ataque informático a grande corretora provoca queda nas Criptos",
+    tone: "negative",
+    newsCategory: "🚨 Cripto",
+    impacts: { crypto: -0.18, nft: -0.14, tech: -0.04 }
+  },
+  {
+    id: "nft_mania",
+    title: "Leilão digital milionário reacende febre global dos NFTs",
+    tone: "positive",
+    newsCategory: "🖼️ Cultura",
+    impacts: { nft: 0.24, crypto: 0.07 }
+  },
+  {
+    id: "nft_crash",
+    title: "Arrefecimento especulativo derruba mercado de coleções NFT",
+    tone: "negative",
+    newsCategory: "📉 Digital",
+    impacts: { nft: -0.22, crypto: -0.05 }
+  },
+  {
+    id: "green_accord",
+    title: "Acordo climático mundial acelera energias limpas e carros elétricos",
+    tone: "positive",
+    newsCategory: "🌍 Mundo",
+    impacts: { energy: 0.15, auto: 0.14, tech: 0.04 }
+  },
+  {
+    id: "biotech_breakthrough",
+    title: "Descoberta médica histórica valoriza farmacêuticas em todo o mundo",
+    tone: "positive",
+    newsCategory: "🔬 Ciência",
+    impacts: { health: 0.16, tech: 0.03 }
+  },
+  {
+    id: "global_growth",
+    title: "Crescimento económico acima do previsto anima investidores globais",
+    tone: "positive",
+    newsCategory: "📈 Economia",
+    impacts: { tech: 0.06, energy: 0.05, health: 0.05, finance: 0.07, auto: 0.06, retail: 0.08, crypto: 0.06 }
+  },
+  {
+    id: "supply_crisis",
+    title: "Crise nas rotas marítimas pressiona retalho e indústria automóvel",
+    tone: "negative",
+    newsCategory: "🌍 Mundo",
+    impacts: { retail: -0.10, auto: -0.09, energy: 0.06 }
+  }
+];
+
+const REALISTIC_PROPERTY_MEDIA = {
+  micro:         { src: "src/assets/images/properties/house_micro.jpg", objPos: "50% 50%", scale: "1.0" },
+  studio:        { src: "src/assets/images/properties/house_studio.jpg", objPos: "50% 50%", scale: "1.0" },
+  loft:          { src: "src/assets/images/properties/house_loft.jpg", objPos: "50% 50%", scale: "1.0" },
+  apartment:     { src: "src/assets/images/properties/house_apartment.jpg", objPos: "50% 50%", scale: "1.0" },
+  apartment_t2:  { src: "src/assets/images/properties/house_apartment_lux.jpg", objPos: "50% 50%", scale: "1.0" },
+  apartment_lux: { src: "src/assets/images/properties/house_duplex.jpg", objPos: "50% 45%", scale: "1.0" },
+  duplex:        { src: "src/assets/images/properties/custom_modern_solar_pool.jpg", objPos: "50% 50%", scale: "1.0" },
+  penthouse:     { src: "src/assets/images/properties/house_penthouse.jpg", objPos: "50% 50%", scale: "1.0" },
+  townhouse:     { src: "src/assets/images/properties/house_townhouse.jpg", objPos: "50% 50%", scale: "1.0" },
+  cottage:       { src: "src/assets/images/properties/house_cottage.jpg", objPos: "50% 50%", scale: "1.0" },
+  house:         { src: "src/assets/images/properties/house_detached.jpg", objPos: "50% 50%", scale: "1.0" },
+  villa:         { src: "src/assets/images/properties/house_villa.jpg", objPos: "50% 50%", scale: "1.0" },
+  mansion:       { src: "src/assets/images/properties/house_mansion.jpg", objPos: "50% 50%", scale: "1.0" },
+  palace:        { src: "src/assets/images/properties/house_palace.jpg", objPos: "50% 45%", scale: "1.0" },
+  land_urban:    { src: "src/assets/images/land/land_urban.jpg", objPos: "50% 50%", scale: "1.0" },
+  land_rural:    { src: "src/assets/images/land/land_rural.jpg", objPos: "50% 50%", scale: "1.0" },
+  land_coastal:  { src: "src/assets/images/land/land_coastal.jpg", objPos: "50% 50%", scale: "1.0" }
+};
+
+const REALISTIC_VEHICLE_MEDIA = {
+  car: {
+    toyota_yaris:    { src: "src/assets/images/vehicles/car_toyota_yaris.jpg", filter: "none" },
+    fiat_500:        { src: "src/assets/images/vehicles/car_fiat_500.jpg", filter: "none" },
+    renault_clio:    { src: "src/assets/images/vehicles/car_renault_clio.jpg", filter: "none" },
+    vw_golf_gti:     { src: "src/assets/images/vehicles/car_vw_golf_gti.jpg", filter: "none" },
+    tesla_model3:    { src: "src/assets/images/vehicles/car_tesla_model3.jpg", filter: "none" },
+    bmw_3series:     { src: "src/assets/images/vehicles/car_bmw_3series.jpg", filter: "none" },
+    audi_q7:         { src: "src/assets/images/vehicles/car_audi_q7.jpg", filter: "none" },
+    mercedes_eclass: { src: "src/assets/images/vehicles/car_mercedes_eclass.jpg", filter: "none" },
+    porsche_911:     { src: "src/assets/images/vehicles/car_porsche_911.jpg", filter: "none" },
+    range_rover:     { src: "src/assets/images/vehicles/car_range_rover.jpg", filter: "none" },
+    ferrari_f8:      { src: "src/assets/images/vehicles/car_ferrari_f8.jpg", filter: "none" },
+    rolls_phantom:   { src: "src/assets/images/vehicles/car_rolls_phantom.jpg", filter: "none" },
+    // Compatibilidade com saves antigos
+    hatch:        { src: "src/assets/images/vehicles/car_toyota_yaris.jpg", filter: "none" },
+    compact:      { src: "src/assets/images/vehicles/car_fiat_500.jpg", filter: "none" },
+    sport_hatch:  { src: "src/assets/images/vehicles/car_vw_golf_gti.jpg", filter: "none" },
+    ev_sedan:     { src: "src/assets/images/vehicles/car_tesla_model3.jpg", filter: "none" },
+    sedan:        { src: "src/assets/images/vehicles/car_bmw_3series.jpg", filter: "none" },
+    suv:          { src: "src/assets/images/vehicles/car_audi_q7.jpg", filter: "none" },
+    luxury_sedan: { src: "src/assets/images/vehicles/car_mercedes_eclass.jpg", filter: "none" },
+    coupe:        { src: "src/assets/images/vehicles/car_porsche_911.jpg", filter: "none" },
+    luxury_suv:   { src: "src/assets/images/vehicles/car_range_rover.jpg", filter: "none" },
+    supercar:     { src: "src/assets/images/vehicles/car_ferrari_f8.jpg", filter: "none" },
+    limo:         { src: "src/assets/images/vehicles/car_rolls_phantom.jpg", filter: "none" }
+  },
+  bike: {
+    yamaha_aerox:      { src: "src/assets/images/vehicles/bike_yamaha_aerox.jpg", filter: "none" },
+    vespa_primavera:   { src: "src/assets/images/vehicles/bike_vespa_primavera.jpg", filter: "none" },
+    honda_cbr125:      { src: "src/assets/images/vehicles/bike_honda_cbr125.jpg", filter: "none" },
+    ktm_duke125:       { src: "src/assets/images/vehicles/bike_ktm_duke125.jpg", filter: "none" },
+    kawasaki_ninja400: { src: "src/assets/images/vehicles/bike_kawasaki_ninja400.jpg", filter: "none" },
+    yamaha_mt07:       { src: "src/assets/images/vehicles/bike_yamaha_mt07.jpg", filter: "none" },
+    harley_iron883:    { src: "src/assets/images/vehicles/bike_harley_iron883.jpg", filter: "none" },
+    ducati_monster:    { src: "src/assets/images/vehicles/bike_ducati_monster.jpg", filter: "none" },
+    bmw_r1250gs:       { src: "src/assets/images/vehicles/bike_bmw_r1250gs.jpg", filter: "none" },
+    yamaha_r1:         { src: "src/assets/images/vehicles/bike_yamaha_r1.jpg", filter: "none" },
+    // Compatibilidade com saves antigos
+    scooter:       { src: "src/assets/images/vehicles/bike_yamaha_aerox.jpg", filter: "none" },
+    retro_scooter: { src: "src/assets/images/vehicles/bike_vespa_primavera.jpg", filter: "none" },
+    sport_125:     { src: "src/assets/images/vehicles/bike_honda_cbr125.jpg", filter: "none" },
+    naked_125:     { src: "src/assets/images/vehicles/bike_ktm_duke125.jpg", filter: "none" },
+    sport_mid:     { src: "src/assets/images/vehicles/bike_kawasaki_ninja400.jpg", filter: "none" },
+    cruiser:       { src: "src/assets/images/vehicles/bike_harley_iron883.jpg", filter: "none" },
+    naked:         { src: "src/assets/images/vehicles/bike_ducati_monster.jpg", filter: "none" },
+    adventure:     { src: "src/assets/images/vehicles/bike_bmw_r1250gs.jpg", filter: "none" },
+    superbike:     { src: "src/assets/images/vehicles/bike_yamaha_r1.jpg", filter: "none" }
+  }
+};
+
+const SECONDARY_SCHOOL_AREAS = [
+  { id: "ciencias", name: "Ciências e Tecnologias", subjects: ["Matemática A", "Física e Química A", "Biologia e Geologia", "Português", "Inglês"] },
+  { id: "economia", name: "Ciências Socioeconómicas", subjects: ["Economia A", "Matemática A", "Geografia A", "História B", "Português"] },
+  { id: "humanidades", name: "Línguas e Humanidades", subjects: ["História A", "Literatura Portuguesa", "Geografia A", "Filosofia", "MACS"] },
+  { id: "artes", name: "Artes Visuais", subjects: ["Desenho A", "Geometria Descritiva A", "História da Cultura e das Artes", "Português", "Oficina de Multimédia"] }
+];
+
+const SCHOOL_SUBJECTS_BY_AREA = {
+  basic: ["Língua Portuguesa", "Matemática", "Estudo do Meio / Ciências", "História e Geografia", "Educação Física", "Inglês"],
+  medicina: ["Anatomia Humana", "Fisiologia Clínica", "Farmacologia", "Patologia Médica", "Semiótica e Urgências"],
+  direito: ["Direito Constitucional", "Direito Penal", "Direito Civil", "Direito Empresarial", "Processo Judicial"],
+  tecnologia: ["Algoritmos & Estruturas de Dados", "Sistemas Distribuídos", "Inteligência Artificial", "Cibersegurança", "Engenharia de Software"],
+  engenharia: ["Mecânica dos Materiais", "Cálculo Avançado", "Termodinâmica", "Estruturas e Pontes", "Automação Industrial"],
+  gestao: ["Finanças Corporativas", "Estratégia Empresarial", "Macroeconomia", "Contabilidade de Gestão", "Mercados Financeiros"],
+  psicologia: ["Psicologia Clínica", "Neurociência Cognitiva", "Psicopatologia", "Psicologia Social", "Avaliação Psicológica"],
+  arquitetura: ["Projeto de Arquitetura", "Urbanismo Contemporâneo", "História da Arquitetura", "Construção Sustentável", "Desenho Técnico"],
+  enfermagem: ["Enfermagem Médico-Cirúrgica", "Cuidados Intensivos", "Saúde Materno-Infantil", "Farmacologia Aplicada", "Ética Clínica"],
+  comunicacao: ["Jornalismo Digital", "Estratégia de Marca", "Comunicação Pública", "Produção Audiovisual", "Marketing Estratégico"],
+  educacao: ["Pedagogia e Didática", "Psicologia da Educação", "Currículo e Avaliação", "Gestão Escolar", "Prática Docente"]
+};
+
+const SCHOOL_PERSONALITIES = [
+  "Extrovertido/a", "Tímido/a", "Carismático/a", "Exigente", "Divertido/a", "Reservado/a", "Observador/a", "Ambicioso/a"
+];
+
+const COUNTRY_IMMIGRATION_META = {
+  "Portugal":       { travelCost: 480, minBank: 400,  strictness: 0.12 },
+  "Espanha":        { travelCost: 520, minBank: 500,  strictness: 0.14 },
+  "França":         { travelCost: 680, minBank: 700,  strictness: 0.22 },
+  "Reino Unido":    { travelCost: 920, minBank: 1200, strictness: 0.34 },
+  "Brasil":         { travelCost: 1150, minBank: 800, strictness: 0.20 },
+  "Estados Unidos": { travelCost: 1650, minBank: 2200, strictness: 0.45 },
+  "Japão":          { travelCost: 1950, minBank: 2500, strictness: 0.48 }
+};
+
+/* =========================================
+   BANCO CONTEXTUAL DE MENSAGENS AUTOMÁTICAS (250+ mensagens e respostas)
+   Apresentadas apenas 3–4 de cada vez consoante o contexto e intenção
+========================================= */
+const PHONE_CONVERSATION_BANK = {
+  starters: {
+    casual: {
+      general: [
+        "Olá! Como está a correr o teu dia hoje?",
+        "Estava agora a fazer uma pausa e lembrei-me de ti. Tudo bem?",
+        "Que planos tens para o resto da semana?",
+        "Sobreviveste bem à correria de hoje?",
+        "Estou a precisar de distrair a cabeça... o que andas a fazer?",
+        "Já viste o tempo lá fora hoje? Nem apetece sair de casa.",
+        "Acabei de tomar um café e pensei em mandar-te mensagem.",
+        "Novidades por aí ou tudo calmo como sempre?",
+        "Se pudesses estar noutro sítio agora, onde ias?",
+        "Qual foi a melhor parte do teu dia até agora?",
+        "Ando com uma música na cabeça desde manhã, ajuda!",
+        "Hoje merecias um prémio só pela paciência 😂",
+        "Combinamos um café qualquer dia destes para pôr a conversa em dia?",
+        "A semana está a passar tão depressa ou sou só eu?",
+        "Acabei de ver algo na rua que me lembrou logo uma conversa nossa.",
+        "Dormiste bem ou passaste a noite a pensar na vida?",
+        "Já jantaste ou estás sem ideias para hoje?",
+        "Tenho uma fofoca leve para te contar quando puderes falar 👀",
+        "Hoje apetecia-me mesmo desligar o despertador e não fazer nada.",
+        "Foste treinar hoje ou ficaste no sofá em modo descanso?"
+      ],
+      family: [
+        "Olá! Está tudo bem aí por casa?",
+        "Passei só para dar um beijinho e saber como estás ❤️",
+        "Já comeste bem hoje? Não te esqueças de descansar!",
+        "Quando fazemos um almoço em família todos juntos?",
+        "Vi uma foto antiga nossa hoje e ri-me imenso!",
+        "Se precisares de alguma ajuda esta semana, diz-me logo.",
+        "Como correu o teu dia hoje por aí?"
+      ],
+      abroad: [
+        "Olá desde longe! Como estão as coisas por aí?",
+        "A diferença horária não ajuda, mas queria saber como estás!",
+        "Que saudades de ir aí tomar um café contigo.",
+        "Como está o tempo aí hoje? Aqui está completamente diferente.",
+        "Ainda te lembras das nossas saídas por aí? Tenho saudades!",
+        "Quando tiver uns dias livres quero mesmo ir visitar-te.",
+        "Manda novidades da nossa terra! O que tem acontecido?",
+        "Estou a adaptar-me bem por cá, mas faz falta falar contigo.",
+        "Vi um restaurante típico da nossa terra hoje e pensei logo em ti!",
+        "Por mais longe que esteja, não me esqueço de ti ❤️"
+      ],
+      student: [
+        "Oi! Conseguiste perceber toda a matéria da aula de hoje?",
+        "Que seca aquela aula de manhã... sobreviveste?",
+        "Já começaste o trabalho para entregar na próxima semana?",
+        "Estava aqui a rever os apontamentos, queres comparar notas?",
+        "Aquele professor hoje parecia estar com pouca paciência 😅",
+        "Vais ficar pelo campus depois das aulas?",
+        "Vamos estudar juntos antes do próximo teste?",
+        "Alguém percebeu o exercício final ou fui só eu que me perdi?",
+        "Que nota achas que vamos tirar na próxima avaliação?",
+        "Hoje o intervalo passou demasiado rápido, nem deu para respirar.",
+        "Apareces no convívio da turma este fim de semana?",
+        "O que achaste da apresentação de hoje? Achei puxada!"
+      ],
+      teacher: [
+        "Bom dia, professor/a! Tudo bem consigo hoje?",
+        "Olá, professor/a! Desculpe incomodar, queria desejar-lhe uma ótima semana.",
+        "Boa tarde, professor/a! Como está a correr o semestre?",
+        "A aula de hoje foi muito interessante, fiquei mesmo a pensar no tema.",
+        "Bom fim de semana, professor/a! Aproveite para descansar das correções.",
+        "Professor/a, parabéns pela forma clara como conduziu o debate de hoje.",
+        "Espero que esteja a ter um excelente dia! Obrigado/a pelo apoio nas aulas."
+      ]
+    },
+    school: {
+      student: [
+        "Olha, tens os resumos do último módulo? Prometo pagar com um café!",
+        "Queres fazer dupla comigo no próximo trabalho de grupo?",
+        "Achas que vai sair aquela matéria difícil no exame?",
+        "Estava a estudar para a nossa área e surgiu-me uma dúvida, podes ajudar?",
+        "Qual é a disciplina que mais te está a dar dores de cabeça este ano?",
+        "Bora à biblioteca estudar um bocado e depois lanchar?",
+        "Se precisares de apontamentos desta semana diz, eu tirei foto a tudo.",
+        "Estou a tentar organizar os horários de estudo, como fazes?",
+        "Queres rever os slides de hoje comigo antes da aula prática?",
+        "Acho que juntos conseguimos subir bem a média neste período!",
+        "Tens dicas para decorar melhor os conceitos desta cadeira?",
+        "Vamos treinar a apresentação oral um com o outro?"
+      ],
+      teacher: [
+        "Boa tarde, professor/a! Tive uma dúvida sobre o tema da última aula, posso perguntar?",
+        "Professor/a, recomenda algum livro ou artigo extra para aprofundar esta matéria?",
+        "Gostei bastante da forma como explicou o último capítulo. Fez todo o sentido!",
+        "Tenho-me dedicado imenso à sua disciplina, acha que estou no bom caminho?",
+        "Professor/a, o próximo trabalho tem alguma orientação específica que devamos seguir?",
+        "Posso passar pelo seu gabinete depois da aula para tirar umas dúvidas?",
+        "Estou a adorar esta área e as suas aulas só aumentam o meu interesse!",
+        "Professor/a, gostaria muito de saber a sua opinião sobre um projeto que estou a planear.",
+        "A sua experiência prática na área nota-se imenso quando explica os casos reais.",
+        "Consegui resolver os exercícios extras que sugeriu! Posso mostrar-lhe depois?"
+      ]
+    },
+    work: {
+      colleague: [
+        "Oi! Sobreviveste à reunião de hoje de manhã? 😅",
+        "Vamos tomar um café na pausa antes de voltar aos relatórios?",
+        "Conseguiste fechar aquela tarefa do projeto ou precisas de uma mão?",
+        "A chefia hoje anda com o ritmo acelerado... como está a correr no teu lado?",
+        "Depois do expediente vais sair ou vais direto para casa?",
+        "Estava aqui a rever os prazos desta semana, queres alinhar os pontos?",
+        "Obrigado/a pela ajuda de ontem no trabalho, safaste-me imenso!",
+        "Hoje merecíamos um almoço fora do escritório só para descomprimir.",
+        "Já viste o último aviso interno da direção? O que achaste?",
+        "Se quiseres dividimos a apresentação de sexta para ficar mais leve!"
+      ],
+      boss: [
+        "Bom dia! Gostava de confirmar se o ritmo do projeto está alinhado com o que espera.",
+        "Olá! Enviei a atualização das metas desta semana para a sua análise.",
+        "Obrigado/a pelo feedback construtivo da última reunião, ajudou imenso!",
+        "Estou disponível para assumir mais responsabilidades na equipa quando precisar.",
+        "Podemos agendar 10 minutos para rever os meus objetivos deste trimestre?",
+        "Tenho uma sugestão prática para otimizar os resultados do departamento!",
+        "Desejo-lhe uma ótima semana! Qualquer prioridade urgente, avise-me."
+      ],
+      employee: [
+        "Olá! Como está a correr o turno hoje na empresa?",
+        "Quero agradecer pelo teu empenho esta semana, faz toda a diferença na equipa!",
+        "Precisas de algum apoio ou material extra para o teu setor hoje?",
+        "Vamos fazer um balanço rápido dos clientes e das vendas de hoje?",
+        "Estou a pensar reorganizar algumas funções, gostava de ouvir a tua opinião!"
+      ]
+    },
+    deep: {
+      neutral: [
+        "Sabes, sinto que contigo consigo falar sem filtros. Como te tens sentido ultimamente?",
+        "Às vezes paro para pensar no futuro... o que mais desejas conquistar nos próximos anos?",
+        "Posso fazer-te uma pergunta pessoal? O que é que realmente te faz feliz?",
+        "Gosto muito da tua forma de pensar. Sentes-te realizado/a com a tua vida atual?",
+        "Ultimamente tenho valorizado muito mais quem fica ao nosso lado nos momentos difíceis.",
+        "Tenho uma confissão: admiro imenso a tua calma e postura perante os problemas.",
+        "Sentes que as pessoas à tua volta te conhecem mesmo como és por dentro?",
+        "Se pudesses mudar uma única escolha do teu passado, mudavas ou deixavas tudo igual?",
+        "Há coisas que não conto a quase ninguém, mas sinto confiança em ti.",
+        "Qual foi o momento que mais te marcou na vida até hoje?",
+        "Às vezes o que mais precisamos é só de alguém que oiça sem julgar.",
+        "O que é que procuras numa pessoa para confiares nela a 100%?",
+        "Tens medo de alguma coisa no futuro ou gostas do imprevisto?",
+        "O que aprendeste sobre ti próprio/a este ano que mudou a tua forma de ver as coisas?",
+        "Gosto mesmo quando ficamos a conversar até tarde sobre tudo e mais alguma coisa."
+      ],
+      teacher: [
+        "Professor/a, fora da sala de aula parece uma pessoa tão interessante... como escolheu esta profissão?",
+        "Admiro muito a sua dedicação. Deve ser exigente equilibrar a vida pessoal com as aulas, não?",
+        "Posso ser sincero/a? As suas palavras na última aula fizeram-me refletir bastante sobre a minha vida.",
+        "Sinto que posso conversar consigo sobre assuntos mais sérios, não apenas matéria.",
+        "Quando tinha a minha idade, já sabia exatamente o que queria da vida?",
+        "Desculpe a curiosidade, mas o que gosta de fazer quando não está a dar aulas?",
+        "Noto que tem um olhar muito atento sobre as pessoas... é raro encontrar alguém assim.",
+        "Sinto uma ligação muito genuína quando conversamos, quase nos esquecemos das formalidades.",
+        "Sente que as pessoas à sua volta valorizam o que realmente sente, ou espera demasiado de si?",
+        "Adorava ouvi-lo/a falar sobre as suas viagens e experiências fora daqui.",
+        "Às vezes sinto que somos muito parecidos na maneira como vemos o mundo."
+      ]
+    },
+    flirt: {
+      subtle: [
+        "Não leves a mal, mas hoje estavas com um ar incrível 👀",
+        "Por acaso já te disseram que tens um sorriso perigosamente bonito?",
+        "Estou aqui a tentar concentrar-me, mas não paro de pensar na última vez que falámos...",
+        "Confesso que fico sempre mais bem-disposto/a quando aparece uma notificação tua.",
+        "Há algo em ti que chama a atenção sem sequer fazeres esforço.",
+        "Estava a lembrar-me de ti agora... e não era só como amizade 😉",
+        "Acho que temos demasiada química para ficarmos só pelas conversas normais.",
+        "Se te convidasse para sairmos só os dois esta noite, aceitavas?",
+        "Ficas ainda melhor quando sorris daquela maneira discreta.",
+        "Aviso já: estás a tornar-te a minha pessoa favorita para conversar.",
+        "Tenho de admitir... hoje dei por mim a olhar para ti mais tempo do que devia.",
+        "Gosto muito do teu cheiro quando passas perto de mim 👀",
+        "Acho que combinamos melhor do que estás a imaginar 😉"
+      ],
+      bold: [
+        "Não vou disfarçar mais: sinto uma atração enorme por ti 🔥",
+        "Passa-se alguma coisa entre nós e acho que ambos já reparámos.",
+        "Tenho pensado em ti de formas nada inocentes... desculpa a sinceridade 😉",
+        "Quando estamos perto custa-me controlar o que sinto por ti.",
+        "Quero um encontro a sós contigo, sem ninguém por perto.",
+        "Só queria dizer que és irresistível quando falas comigo assim.",
+        "Se estiveres livre hoje à noite, podíamos deixar as desculpas de lado...",
+        "Estou com vontade de te beijar desde a última vez que nos vimos.",
+        "Não consigo fingir que é só amizade quando olho para ti 🔥"
+      ],
+      teacher_subtle: [
+        "Confesso que é difícil prestar atenção à matéria quando está à frente da turma...",
+        "Desculpe se parecer atrevido/a, mas tem uma elegância que não passa despercebida.",
+        "Sei que é meu/minha professor/a, mas adorava conhecê-lo/a fora do ambiente escolar.",
+        "O seu olhar hoje deixou-me completamente desconcentrado/a durante a aula 😉",
+        "Há algo muito cativante na sua forma de falar... fico sempre à espera da próxima aula.",
+        "Se nos cruzássemos num café fora da escola, aceitava pagar-lhe uma bebida?",
+        "Gosto demasiado do seu sorriso quando faz uma pergunta difícil na aula.",
+        "Não é só a disciplina que me faz ir às suas aulas com tanta vontade 😉"
+      ],
+      teacher_bold: [
+        "Sei que pode ser arriscado dizer isto ao/à meu/minha professor/a, mas não consigo parar de pensar em si.",
+        "Já ultrapassei há muito o respeito académico... sinto um interesse muito forte por si.",
+        "Se não houvesse regras entre professor e aluno, já o/a tinha convidado para jantar há semanas.",
+        "Gosto demasiado da forma como me olha quando ficamos a sós depois da aula 🔥",
+        "Podemos conversar sem o título de professor/a? Quero dizer-lhe o que realmente sinto.",
+        "Não me importa o que os outros pensem, eu quero mesmo estar consigo a sós.",
+        "Quando ficamos no gabinete depois da aula, sinto uma tensão impossível de ignorar 🔥"
+      ],
+      after_positive: [
+        "Gostei de ver que não fugiste ao assunto 😉 Quando repetimos esta conversa ao vivo?",
+        "Esse teu sorriso na resposta já me disse tudo... estou a gostar disto.",
+        "Ainda bem que sentes o mesmo! Posso continuar a provocar-te assim?",
+        "Agora fiquei ainda com mais vontade de te ver hoje...",
+        "Sabia que não era só impressão minha 🔥 Então quando saímos juntos?",
+        "Prometes não ficar tímido/a quando estivermos frente a frente? 😉"
+      ]
+    },
+    romantic: {
+      general: [
+        "Estava mesmo a pensar em ti agora... tens um efeito incrível em mim ❤️",
+        "Tenho tantas saudades de te abraçar e estar contigo a sós.",
+        "O meu dia fica logo perfeito só de falar contigo 😘",
+        "Mal posso esperar para estarmos juntos outra vez.",
+        "Gosto tanto do que estamos a construir entre nós ❤️",
+        "Só queria lembrar-te que és muito especial para mim.",
+        "Sonhei contigo esta noite... conta como plano para hoje? 😉",
+        "A cada conversa gosto ainda mais de ti.",
+        "Quando nos vemos? Já não aguento tantas saudades.",
+        "És o meu pensamento favorito antes de adormecer ❤️",
+        "Quero uma noite só nossa, sem relógio e sem pressas 🔥",
+        "Contigo até os momentos mais simples parecem perfeitos."
+      ],
+      secret_teacher: [
+        "Este nosso segredo deixa tudo ainda mais intenso... cuidado na próxima aula 😉",
+        "Na aula finjo que não se passa nada, mas só penso em estar contigo depois ❤️",
+        "Adoro quando ficamos a sós longe dos olhares de toda a gente.",
+        "Valeu cada risco para chegar até aqui contigo 😘",
+        "Ninguém na escola imagina o que acontece quando estamos longe do campus 🔥",
+        "Promete que olhas para mim discretamente na aula de amanhã 😉"
+      ]
+    },
+    recover: {
+      general: [
+        "Peço desculpa se passei dos limites há pouco. Respeito-te muito e não queria deixar mau clima.",
+        "Acho que me expressei mal na última mensagem, desculpa mesmo!",
+        "Prometo manter a conversa tranquila daqui para a frente. Tudo bem entre nós?",
+        "Mudando de assunto... como correu o resto do teu dia?",
+        "Não quero estragar a nossa ligação, podemos fazer reset a esse momento?",
+        "Fui impulsivo/a há bocado, valorizo muito a tua amizade acima de tudo."
+      ],
+      teacher: [
+        "Peço imensa desculpa, professor/a. Fui inconveniente e não volta a acontecer.",
+        "Tem toda a razão, professor/a. Respeito muito a sua posição e peço desculpa pelo comentário.",
+        "Voltando aos estudos: queria agradecer toda a dedicação nas suas aulas.",
+        "Excedi-me na mensagem anterior e peço sinceras desculpas. Quero manter o respeito."
+      ]
+    }
+  },
+  replies: {
+    casual: {
+      general: [
+        "Tudo ótimo por aqui! Obrigado/a por perguntares 😊 E contigo?",
+        "Por acaso estava agora a descansar um pouco. Soube bem a tua mensagem!",
+        "Dia cheio, mas agora já mais calmo! Temos de combinar algo em breve.",
+        "Haha, é verdade! Esta semana parece que voou.",
+        "Por aqui tudo tranquilo! Que bom saber notícias tuas.",
+        "Estava exatamente a precisar de uma pausa e apareces tu!",
+        "Por aqui tudo a andar! Conta lá o que andas a planear."
+      ],
+      family: [
+        "Tudo bem por aqui, meu bem! Cuida-te muito por aí ❤️",
+        "Que bom receber notícias tuas! Temos saudades tuas aqui em casa.",
+        "Aqui está tudo em ordem! Quando puderes passa por cá para almoçarmos.",
+        "Beijinho grande! Qualquer coisa que precises já sabes onde nos encontrar."
+      ],
+      abroad: [
+        "Por cá está tudo calmo, mas sentimos muito a tua falta!",
+        "Que bom receber mensagem tua daí de longe! Conta-me tudo como está a correr.",
+        "Quando puderes vem visitar-nos, temos imensas saudades tuas!",
+        "A distância nota-se, mas mensagens assim aquecem logo o coração.",
+        "Que saudades! Aqui continuamos à espera da tua próxima visita."
+      ],
+      student: [
+        "Nem me digas nada! Quase adormeci a meio da aula 😂",
+        "Por acaso tirei bons apontamentos hoje, depois passo-te tudo!",
+        "Também estou um bocado perdido/a no trabalho de grupo... vamos combinar estudar!",
+        "Vamos ao bar do campus depois da aula? Preciso de café urgente.",
+        "Combinado! Hoje o dia de aulas parecia infinito 😅"
+      ],
+      teacher: [
+        "Bom dia! Tudo ótimo, obrigado/a pela atenção. Continua a aplicar-te!",
+        "Agradeço a simpatia! Fico contente por ver empenho nas aulas.",
+        "Obrigado/a! Desejo-te igualmente uma excelente semana de estudos.",
+        "Fico satisfeito por saber que gostaste da aula. Até à próxima!"
+      ]
+    },
+    school: {
+      student: [
+        "Claro! Partilho os resumos contigo, assim estudamos melhor os dois 📚",
+        "Bora! Dupla feita, juntos tiramos nota máxima nisso.",
+        "Esta área exige mesmo cabeça, mas contigo no grupo fica muito mais leve!",
+        "Passo pela biblioteca daqui a pouco, apareces lá?",
+        "Boa ideia! A estudar contigo passa muito mais depressa."
+      ],
+      teacher: [
+        "Claro que sim! Podes enviar a dúvida por aqui ou passar pelo gabinete no final da aula.",
+        "Fico muito satisfeito/a com o teu interesse. Recomendo reveres os capítulos centrais primeiro.",
+        "Estás no ótimo caminho! O teu esforço nota-se claramente na participação.",
+        "Aprecio muito alunos dedicados. Continua com esse foco!",
+        "Excelente iniciativa! Mostra-me depois no gabinete que eu ajudo-te a rever."
+      ]
+    },
+    work: {
+      colleague: [
+        "Nem me digas nada! Esse prazo está apertado, bora tomar café e alinhar tudo ☕",
+        "Combinado! Trabalhar contigo torna o dia muito mais leve aqui na empresa.",
+        "Por acaso já avancei a minha parte, se quiseres envio-te agora!",
+        "Bora almoçar juntos hoje? Preciso mesmo de sair um pouco da secretária 😅"
+      ],
+      boss: [
+        "Obrigado/a pela proatividade! Tenho reparado bastante no teu empenho recente.",
+        "Ótimo ponto. Passa pelo meu gabinete logo à tarde para alinharmos prioridades.",
+        "Fico satisfeito/a com essa postura. Continua assim que o reconhecimento chega!",
+        "Recebido e registado! É bom poder contar contigo para os prazos importantes."
+      ],
+      employee: [
+        "Tudo a correr bem por aqui! Obrigado/a por acompanhares de perto a equipa 👏",
+        "Agradeço muito a confiança! Estou a dar o máximo para aumentar os resultados.",
+        "Por acaso tinha uma ideia para melhorar o atendimento aos clientes hoje!",
+        "É ótimo trabalhar numa empresa onde a gerência ouve a equipa!"
+      ]
+    },
+    deep: {
+      warm: [
+        "Adoro conversar assim contigo... sinto que nos entendemos mesmo bem.",
+        "Sabes que também confio imenso em ti? É raro encontrar alguém que ouça assim.",
+        "Fizeste-me pensar bastante com isso... obrigado/a pela sinceridade.",
+        "Sinto-me muito à vontade para desabafar contigo. Fazes-me bem.",
+        "Não costumo abrir-me assim facilmente, mas contigo é natural."
+      ],
+      teacher_warm: [
+        "Confesso que não costumo falar de coisas tão pessoais com alunos... mas é fácil conversar contigo.",
+        "Tens uma maturidade muito acima da média. Aprecio bastante as nossas conversas.",
+        "Fora da sala de aula também sou uma pessoa normal, sabes? Soube bem esta pausa para falar contigo.",
+        "Admiro a forma como observas as pessoas. Sinto uma confiança especial em ti.",
+        "É raro ter uma conversa tão genuína por aqui... obrigado/a por perguntares."
+      ]
+    },
+    flirt: {
+      liked_peer: [
+        "Haha, confesso que me deixaste corado/a com essa mensagem 😳😉",
+        "Não sabia que tinhas esse lado tão atrevido... mas gostei bastante!",
+        "Olha que eu também já andava a reparar em ti há algum tempo ❤️",
+        "Se me convidares com esse jeitinho todo, claro que aceito sair contigo!",
+        "Estava à espera que tomasses iniciativa 😉",
+        "Acho que temos mesmo de marcar alguma coisa só os dois esta semana 🔥"
+      ],
+      guarded_peer: [
+        "Eita, apanhaste-me de surpresa! Não sei bem o que dizer 😅",
+        "Acho melhor irmos com calma... ainda nos estamos a conhecer melhor.",
+        "Foste direto/a! Agradeço o elogio, mas precisa de tempo.",
+        "Hmm... vamos conversando primeiro e logo vemos onde isto vai dar 😉"
+      ],
+      disliked_peer: [
+        "Olha, prefiro manter só amizade entre nós, desculpa se pareci outra coisa.",
+        "Acho que estás a confundir simpatia com outra coisa... prefiro travar por aqui.",
+        "Não sinto esse tipo de atração por ti, desculpa a frontalidade."
+      ],
+      liked_teacher: [
+        "Sabes que isto é proibido entre professor e aluno... mas confesso que me fazes sorrir como há muito ninguém fazia 😉",
+        "Não devia responder a isto desta forma... mas também sinto essa tensão quando ficamos perto.",
+        "Foste muito audaz. Se mantivermos discrição total, talvez aceitasse esse café fora do campus...",
+        "Estou a tentar manter a postura profissional, mas estás a dificultar-me muito a tarefa ❤️",
+        "Admito que já tinha reparado na forma como olhas para mim... tem juízo, sim? 🔥"
+      ],
+      guarded_teacher: [
+        "Tem cuidado com o que escreves... sou teu/tua professor/a. Mesmo assim, confesso que não fiquei indiferente.",
+        "É uma mensagem arriscada. Agradeço a simpatia, mas temos de ser muito prudentes.",
+        "Não devíamos levar a conversa para esse lado... pelo menos por enquanto.",
+        "Lisonjeia-me ouvir isso, mas primeiro tens de respeitar os limites académicos."
+      ],
+      disliked_teacher: [
+        "Isso é completamente inapropriado. Sou teu/tua professor/a, mantém o respeito profissional.",
+        "Por favor, não voltes a enviar esse tipo de mensagem. Vamos limitar-nos estritamente às aulas.",
+        "Estiveste muito mal agora. Pensa bem no que escreves antes de enviar.",
+        "Não vou tolerar insinuações dessas. Mantém a distância."
+      ]
+    },
+    romantic: {
+      warm: [
+        "Também não paro de pensar em ti ❤️ Quando nos vemos a sós?",
+        "Adoro receber mensagens tuas assim... derretes-me todo/a 😘",
+        "Mal posso esperar por estar contigo! Tenho tantas saudades ❤️",
+        "És incrível... fico a sorrir para o ecrã sempre que me escreves.",
+        "Vem ter comigo hoje à noite... quero estar nos teus braços 🔥"
+      ],
+      secret_teacher: [
+        "Shhh... na próxima aula disfarça bem, sim? 😉 Mal posso esperar por mais tarde ❤️",
+        "Esta nossa ligação secreta deixa-me completamente louco/a por ti 😘",
+        "Também contei os minutos até sairmos do campus para estarmos juntos.",
+        "Quando fecho a porta do gabinete só penso em beijar-te longe de todos 🔥"
+      ]
+    },
+    recover: {
+      accepted: [
+        "Tudo bem, assunto arrumado. Agradeço a maturidade de pedires desculpa.",
+        "Fica tranquilo/a, seguimos normalmente. Obrigado/a pela compreensão."
+      ],
+      teacher_accepted: [
+        "Aceito o pedido de desculpas. Vamos manter o foco académico e o respeito mútuo.",
+        "Está tudo bem, valorizo que tenhas reconhecido o excesso. Seguimos em frente."
+      ]
+    }
+  }
+};
+
+const WORK_BOSS_TITLES = [
+  "Chefe de Equipa",
+  "Coordenador/a de Setor",
+  "Supervisor/a Sénior",
+  "Diretor/a de Departamento",
+  "Diretor/a-Geral"
+];
+
+const WORK_COLLEAGUE_ROLES_BY_AREA = {
+  medicina: ["Médico/a Interno/a", "Médico/a Especialista", "Enfermeiro/a de Turno", "Técnico/a de Diagnóstico"],
+  direito: ["Advogado/a Associado/a", "Jurista Sénior", "Solicitador/a", "Consultor/a Jurídico/a"],
+  tecnologia: ["Developer Full-Stack", "Engenheiro/a DevOps", "QA Lead", "Designer de Produto"],
+  engenharia: ["Engenheiro/a de Projeto", "Especialista Técnico/a", "Gestor/a de Obra", "Analista Estrutural"],
+  gestao: ["Analista Financeiro/a", "Gestor/a de Conta", "Consultor/a Estratégico/a", "Controller"],
+  psicologia: ["Psicólogo/a Clínico/a", "Terapeuta Ocupacional", "Investigador/a Social", "Conselheiro/a"],
+  arquitetura: ["Arquiteto/a Projetista", "Desenhador/a CAD", "Urbanista", "Designer de Interiores"],
+  enfermagem: ["Enfermeiro/a Geral", "Enfermeiro/a Especialista", "Técnico/a Auxiliar", "Coordenador/a de Ala"],
+  comunicacao: ["Redator/a Criativo/a", "Gestor/a de Redes", "Produtor/a Audiovisual", "Assessor/a de Imprensa"],
+  educacao: ["Docente Adjunto/a", "Orientador/a Escolar", "Investigador/a Pedagógico/a", "Tutor/a"],
+  retalho: ["Operador/a de Caixa", "Repositor/a", "Atendedor/a de Balcão", "Assistente de Loja"],
+  restauracao: ["Empregado/a de Mesa", "Barista", "Ajudante de Cozinha", "Subchefe de Sala"],
+  logistica: ["Operador/a de Armazém", "Motorista", "Despachante", "Planificador/a de Rotas"],
+  construcao: ["Técnico/a de Obra", "Eletricista", "Canalizador/a", "Mestre de Obras"]
+};
+
+const BUSINESS_STAFF_ROLES = [
+  { id: "staff", label: "Funcionário/a", icon: "👷", rank: 1, baseSalary: 85, prodBonus: 0.014, repBonus: 0, riskCut: 0, promoteTo: "supervisor" },
+  { id: "secretary", label: "Secretário/a", icon: "🗂️", rank: 2, baseSalary: 120, prodBonus: 0.028, repBonus: 2, riskCut: 0.14, promoteTo: "submanager" },
+  { id: "supervisor", label: "Chefe de Turno", icon: "📋", rank: 3, baseSalary: 140, prodBonus: 0.036, repBonus: 2, riskCut: 0.04, promoteTo: "submanager" },
+  { id: "submanager", label: "Subgerente", icon: "💼", rank: 4, baseSalary: 175, prodBonus: 0.050, repBonus: 3, riskCut: 0.08, promoteTo: "manager" },
+  { id: "manager", label: "Gerente", icon: "👔", rank: 5, baseSalary: 230, prodBonus: 0.072, repBonus: 5, riskCut: 0.12, promoteTo: null }
+];
+
+/* =========================================
+   IMOBILIÁRIO INTERNACIONAL, TERRENOS & CONSTRUÇÃO PERSONALIZADA
+========================================= */
+const INTL_REALESTATE_COUNTRY_META = {
+  "Portugal":       { flag: "🇵🇹", priceMult: 1.00, yieldMult: 1.04, appBias: 0.030, label: "Mercado estável e turismo forte" },
+  "Espanha":        { flag: "🇪🇸", priceMult: 1.08, yieldMult: 1.06, appBias: 0.032, label: "Procura urbana elevada" },
+  "França":         { flag: "🇫🇷", priceMult: 1.38, yieldMult: 1.00, appBias: 0.026, label: "Património seguro e valorizado" },
+  "Reino Unido":    { flag: "🇬🇧", priceMult: 1.48, yieldMult: 1.05, appBias: 0.029, label: "Rendas altas nas grandes cidades" },
+  "Brasil":         { flag: "🇧🇷", priceMult: 0.72, yieldMult: 1.18, appBias: 0.038, label: "Entrada acessível e boa rentabilidade" },
+  "Estados Unidos": { flag: "🇺🇸", priceMult: 1.65, yieldMult: 1.12, appBias: 0.035, label: "Forte valorização e rendas elevadas" },
+  "Japão":          { flag: "🇯🇵", priceMult: 1.24, yieldMult: 0.96, appBias: 0.018, label: "Liquidez urbana e baixa vacância" }
+};
+
+const LAND_PLOT_TEMPLATES = [
+  {
+    id: "urban",
+    terrainType: "land_urban",
+    title: "Lote Urbano Residencial",
+    areaSqm: 540,
+    basePrice: 68000,
+    desc: "Terreno infraestruturado em zona urbana pronto a construir moradia ou edifício."
+  },
+  {
+    id: "rural",
+    terrainType: "land_rural",
+    title: "Terreno Rural & Campo",
+    areaSqm: 2800,
+    basePrice: 52000,
+    desc: "Terreno amplo com oliveiras e vista serena para construir vivenda de campo ou eco-casa."
+  },
+  {
+    id: "coastal",
+    terrainType: "land_coastal",
+    title: "Terreno Encosta Vista Mar",
+    areaSqm: 1250,
+    basePrice: 145000,
+    desc: "Lote panorâmico junto ao oceano ideal para villa moderna ou mansão de luxo."
+  }
+];
+
+const CUSTOM_HOUSE_STYLES = [
+  { id: "eco_wood", label: "Eco-Moderna Madeira", baseBuildCost: 92000, baseHappiness: 22, propertyType: "cottage", desc: "Estrutura sustentável em madeira natural e vidro amplo." },
+  { id: "rustic_stone", label: "Vivenda Rústica Pedra", baseBuildCost: 118000, baseHappiness: 24, propertyType: "cottage", desc: "Estilo tradicional em pedra rústica e telhado cerâmico." },
+  { id: "classic_family", label: "Moradia Clássica", baseBuildCost: 155000, baseHappiness: 26, propertyType: "house", desc: "Arquitetura familiar clássica com alpendre e presença sólida." },
+  { id: "modern_villa", label: "Villa Contemporânea", baseBuildCost: 235000, baseHappiness: 32, propertyType: "villa", desc: "Linhas minimalistas, grandes envidraçados e betão aparente." },
+  { id: "grand_manor", label: "Mansão de Luxo", baseBuildCost: 420000, baseHappiness: 38, propertyType: "mansion", desc: "Residência senhorial de prestígio e grande área útil." }
+];
+
+const CUSTOM_HOUSE_SIZES = [
+  { id: "T2", label: "T2 (Compacta)", costMult: 0.85, rentBonus: 0, happinessBonus: 0 },
+  { id: "T3", label: "T3 (Familiar)", costMult: 1.00, rentBonus: 260, happinessBonus: 3 },
+  { id: "T4", label: "T4 (Ampla)", costMult: 1.24, rentBonus: 540, happinessBonus: 6 },
+  { id: "T5", label: "T5 (Premium)", costMult: 1.52, rentBonus: 920, happinessBonus: 9 }
+];
+
+const CUSTOM_HOUSE_FINISHES = [
+  { id: "standard", label: "Standard", costMult: 1.00, valMult: 1.06, happinessBonus: 0 },
+  { id: "comfort", label: "Conforto+", costMult: 1.18, valMult: 1.15, happinessBonus: 3 },
+  { id: "luxury", label: "Luxo Total", costMult: 1.42, valMult: 1.26, happinessBonus: 7 }
+];
+
+const CUSTOM_HOUSE_EXTRAS = [
+  { id: "pool", icon: "🏊", label: "Piscina Privada", cost: 32000, rentMonthlyBonus: 340, happinessBonus: 5 },
+  { id: "garden", icon: "🌳", label: "Jardim Paisagístico", cost: 14000, rentMonthlyBonus: 130, happinessBonus: 3 },
+  { id: "garage", icon: "🚗", label: "Garagem Dupla", cost: 18000, rentMonthlyBonus: 160, happinessBonus: 2 },
+  { id: "solar", icon: "☀️", label: "Painéis Solares", cost: 12000, rentMonthlyBonus: 140, happinessBonus: 2 }
+];
+
+function resolveCustomHouseMedia(styleId = "modern_villa", floors = 2, extras = []) {
+  const hasPool = extras.includes("pool");
+  const hasSolar = extras.includes("solar");
+  const hasGarden = extras.includes("garden");
+  const f = Number(floors) || 1;
+
+  if (styleId === "eco_wood") {
+    return f >= 2 || hasGarden
+      ? "src/assets/images/properties/custom_eco_wood_2.jpg"
+      : "src/assets/images/properties/custom_eco_wood.jpg";
+  }
+  if (styleId === "rustic_stone") {
+    return "src/assets/images/properties/house_cottage.jpg";
+  }
+  if (styleId === "classic_family") {
+    return f >= 2
+      ? "src/assets/images/properties/house_detached.jpg"
+      : "src/assets/images/properties/house_townhouse.jpg";
+  }
+  if (styleId === "grand_manor") {
+    if (f >= 3 && !hasPool) return "src/assets/images/properties/house_palace.jpg";
+    return "src/assets/images/properties/house_mansion.jpg";
+  }
+  // modern_villa
+  if (hasSolar && hasPool) return "src/assets/images/properties/custom_modern_solar_pool.jpg";
+  if (hasPool && f >= 2) return "src/assets/images/properties/custom_villa_ocean.jpg";
+  if (hasPool) return "src/assets/images/properties/house_villa.jpg";
+  return f >= 2
+    ? "src/assets/images/properties/custom_modern_solar_pool.jpg"
+    : "src/assets/images/house_luxury_villa_1795874849217.jpg";
+}
+
+/* =========================================
+   DESPORTO INTERATIVO (SUBSCRIÇÕES, CONTRATOS E EQUIPAMENTO)
+========================================= */
+const SPORTS_CATALOG = [
+  {
+    id: "gym",
+    name: "Ginásio & Musculação",
+    icon: "💪",
+    minAge: 14,
+    tagline: "Subscrições mensais ou contratos de fidelização, treinos de força e encontros.",
+    plans: [
+      { id: "dropin", label: "Entrada Diária Avulsa", billing: "session", cost: 15, fidelityMonths: 0, earlyCancelFeeRate: 0, desc: "Sem compromisso · pagas só quando vais." },
+      { id: "monthly", label: "Plano Mensal Flexível", billing: "monthly", cost: 38, fidelityMonths: 0, earlyCancelFeeRate: 0, desc: "Acesso total · cancela quando quiseres." },
+      { id: "annual", label: "Contrato Anual (12m)", billing: "monthly", cost: 28, fidelityMonths: 12, earlyCancelFeeRate: 0.4, desc: "Poupa 26%/mês · fidelização de 12 meses." },
+      { id: "vip_pt", label: "Plano VIP + Personal Trainer", billing: "monthly", cost: 75, fidelityMonths: 6, earlyCancelFeeRate: 0.35, desc: "Acompanhamento PT · +força e saúde acelerada." }
+    ],
+    equipment: [],
+    sessions: [
+      { id: "hypertrophy", label: "🏋️ Treino de Força & Hipertrofia", health: 4, happiness: 4, strength: 4, endurance: 1, injuryChance: 0.04 },
+      { id: "cardio_hiit", label: "🔥 Circuito Cardio & Queima", health: 5, happiness: 4, strength: 1, endurance: 4, injuryChance: 0.03 },
+      { id: "mobility", label: "🧘 Mobilidade, Alongamentos & Core", health: 4, happiness: 5, strength: 1, endurance: 2, injuryChance: 0 }
+    ]
+  },
+  {
+    id: "crossfit",
+    name: "CrossFit",
+    icon: "🏋️",
+    minAge: 16,
+    tagline: "Treinos funcionais de alta intensidade em Box oficial com WOD diário.",
+    plans: [
+      { id: "dropin", label: "Aula Avulsa (Drop-In)", billing: "session", cost: 22, fidelityMonths: 0, earlyCancelFeeRate: 0, desc: "Experimenta um WOD sem subscrição." },
+      { id: "box_flex", label: "Box 3x/Semana (Mensal)", billing: "monthly", cost: 65, fidelityMonths: 0, earlyCancelFeeRate: 0, desc: "Subscrição mensal sem fidelização." },
+      { id: "box_unlimited", label: "Box Ilimitado (Contrato 6m)", billing: "monthly", cost: 85, fidelityMonths: 6, earlyCancelFeeRate: 0.4, desc: "Open Box + WODs diários · fidelização 6m." }
+    ],
+    equipment: [
+      { id: "cf_grips", label: "🧤 Grips & Corda de Velocidade", cost: 45, bonusDesc: "+1 força por sessão" }
+    ],
+    sessions: [
+      { id: "wod_amrap", label: "⏱️ WOD AMRAP 20 min", health: 5, happiness: 5, strength: 3, endurance: 4, injuryChance: 0.06 },
+      { id: "wod_fran", label: "⚡ Desafio Alta Intensidade (Ranking)", health: 5, happiness: 6, strength: 3, endurance: 5, injuryChance: 0.08 },
+      { id: "oly_lift", label: "🏋️ Técnica de Levantamento Olímpico", health: 4, happiness: 4, strength: 5, endurance: 1, injuryChance: 0.05 }
+    ]
+  },
+  {
+    id: "running",
+    name: "Corrida & Maratonas",
+    icon: "🏃",
+    minAge: 10,
+    tagline: "Corre grátis no parque ou investe em equipamento e entra em maratonas oficiais.",
+    plans: [
+      { id: "free_park", label: "Corrida Livre (Rua & Parque)", billing: "free", cost: 0, fidelityMonths: 0, earlyCancelFeeRate: 0, desc: "Sempre gratuito · corre ao teu ritmo." },
+      { id: "run_club", label: "Clube de Atletismo (Mensal)", billing: "monthly", cost: 18, fidelityMonths: 0, earlyCancelFeeRate: 0, desc: "Treinos de pista guiados e preparação de provas." }
+    ],
+    equipment: [
+      { id: "run_shoes", label: "👟 Sapatilhas Carbono Pro", cost: 135, bonusDesc: "+resistência e reduz risco de entorse" },
+      { id: "run_watch", label: "⌚ Relógio GPS Desportivo", cost: 220, bonusDesc: "+desempenho e registo de ritmo" }
+    ],
+    sessions: [
+      { id: "park_run", label: "🌳 Corrida Ligeira no Parque (Grátis)", health: 4, happiness: 4, strength: 0, endurance: 3, cost: 0, injuryChance: 0.02 },
+      { id: "track_intervals", label: "⚡ Séries de Velocidade na Pista", health: 5, happiness: 4, strength: 1, endurance: 5, cost: 0, injuryChance: 0.04 },
+      { id: "half_marathon", label: "🏅 Meia-Maratona da Cidade (21 km)", health: 6, happiness: 9, strength: 1, endurance: 7, cost: 40, isRace: true, minEndurance: 18, injuryChance: 0.05 },
+      { id: "full_marathon", label: "🏆 Maratona Internacional (42 km)", health: 7, happiness: 14, strength: 2, endurance: 10, cost: 85, isRace: true, minEndurance: 38, injuryChance: 0.07 }
+    ]
+  },
+  {
+    id: "cycling",
+    name: "Ciclismo",
+    icon: "🚴",
+    minAge: 12,
+    tagline: "Compra a tua bicicleta ou aluga à saída, pedala em estrada ou entra em Granfondos.",
+    plans: [
+      { id: "rental_ride", label: "Aluguer por Volta", billing: "session", cost: 18, fidelityMonths: 0, earlyCancelFeeRate: 0, desc: "Alugas bicicleta na loja local em cada treino." },
+      { id: "cycling_club", label: "Federação & Pelotão (Mensal)", billing: "monthly", cost: 22, fidelityMonths: 0, earlyCancelFeeRate: 0, desc: "Seguro desportivo e saídas semanais em grupo." }
+    ],
+    equipment: [
+      { id: "bike_urban", label: "🚲 Bicicleta Urbana / Gravel", cost: 340, isOwnBike: true, bonusDesc: "Dispensa aluguer nos treinos" },
+      { id: "bike_road_pro", label: "🚴 Bicicleta Estrada Carbono", cost: 1450, isOwnBike: true, bonusDesc: "Máxima velocidade e acesso a Granfondo" }
+    ],
+    sessions: [
+      { id: "coastal_ride", label: "🛣️ Volta Turística na Marginal", health: 4, happiness: 5, strength: 1, endurance: 3, injuryChance: 0.02 },
+      { id: "mountain_climb", label: "⛰️ Subida de Serra", health: 5, happiness: 6, strength: 3, endurance: 5, injuryChance: 0.04 },
+      { id: "granfondo", label: "🏆 Granfondo Competitivo (110 km)", health: 6, happiness: 11, strength: 3, endurance: 8, cost: 55, isRace: true, minEndurance: 25, injuryChance: 0.05 }
+    ]
+  },
+  {
+    id: "football_play",
+    name: "Futebol (Praticar)",
+    icon: "⚽",
+    minAge: 10,
+    tagline: "Aluga o campo com amigos ou assina contrato de época num clube amador.",
+    plans: [
+      { id: "pickup_field", label: "Aluguer de Campo (Peladinha)", billing: "session", cost: 12, fidelityMonths: 0, earlyCancelFeeRate: 0, desc: "Juntas amigos e pagam a cota do campo por jogo." },
+      { id: "amateur_club", label: "Clube Amador (Contrato Época 12m)", billing: "monthly", cost: 25, fidelityMonths: 12, earlyCancelFeeRate: 0.35, desc: "Treinos bissemanais, equipamento e campeonato." }
+    ],
+    equipment: [
+      { id: "football_boots", label: "👟 Chuteiras Pro & Caneleiras", cost: 85, bonusDesc: "+desempenho em campo e menos lesões" }
+    ],
+    sessions: [
+      { id: "attack", label: "⚽ Jogar a Avançado (Finalização)", health: 5, happiness: 6, strength: 2, endurance: 4, injuryChance: 0.05 },
+      { id: "midfield", label: "🎯 Jogar a Médio (Construção)", health: 5, happiness: 5, strength: 1, endurance: 5, injuryChance: 0.04 },
+      { id: "defense", label: "🛡️ Jogar a Defesa / Guarda-Redes", health: 4, happiness: 5, strength: 3, endurance: 3, injuryChance: 0.05 }
+    ]
+  },
+  {
+    id: "swimming",
+    name: "Natação",
+    icon: "🏊",
+    minAge: 6,
+    tagline: "Piscina municipal com bilhetes avulso, caderno de 10 entradas ou passe mensal.",
+    plans: [
+      { id: "single_ticket", label: "Entrada Avulso", billing: "session", cost: 6, fidelityMonths: 0, earlyCancelFeeRate: 0, desc: "Bilhete unitário na piscina municipal." },
+      { id: "pack_10", label: "Caderno 10 Entradas (45 €)", billing: "pack10", cost: 45, fidelityMonths: 0, earlyCancelFeeRate: 0, desc: "Compra 10 sessões pré-pagas com 25% de desconto." },
+      { id: "swim_monthly", label: "Passe Livre Mensal", billing: "monthly", cost: 32, fidelityMonths: 0, earlyCancelFeeRate: 0, desc: "Pistas livres e aulas de técnica todos os meses." }
+    ],
+    equipment: [],
+    sessions: [
+      { id: "endurance_swim", label: "🏊 Treino de Resistência (1500m)", health: 6, happiness: 5, strength: 2, endurance: 5, injuryChance: 0 },
+      { id: "sprint_swim", label: "⚡ Séries de Crawl / Velocidade", health: 5, happiness: 5, strength: 3, endurance: 4, injuryChance: 0.01 },
+      { id: "recovery_swim", label: "🫧 Natação de Recuperação & Postura", health: 6, happiness: 6, strength: 1, endurance: 2, injuryChance: 0 }
+    ]
+  },
+  {
+    id: "boxing",
+    name: "Boxe & Artes Marciais",
+    icon: "🥊",
+    minAge: 14,
+    tagline: "Academia de combate com técnica, sparring e combates amadores.",
+    plans: [
+      { id: "dropin", label: "Treino Avulso", billing: "session", cost: 16, fidelityMonths: 0, earlyCancelFeeRate: 0, desc: "Uma sessão técnica sem vínculo." },
+      { id: "monthly", label: "Mensalidade Academia", billing: "monthly", cost: 48, fidelityMonths: 0, earlyCancelFeeRate: 0, desc: "Aulas regulares de boxe e condição física." },
+      { id: "fighter_contract", label: "Equipa Competição (Contrato 12m)", billing: "monthly", cost: 42, fidelityMonths: 12, earlyCancelFeeRate: 0.4, desc: "Acesso a sparring oficial e combates federados." }
+    ],
+    equipment: [
+      { id: "boxing_gloves", label: "🥊 Luvas Profissionais & Ligaduras", cost: 75, bonusDesc: "+força e proteção nos combates" }
+    ],
+    sessions: [
+      { id: "heavy_bag", label: "🥊 Saco, Sombras & Footwork", health: 5, happiness: 5, strength: 4, endurance: 3, injuryChance: 0.02 },
+      { id: "sparring", label: "🤝 Sparring Técnico Controlado", health: 4, happiness: 6, strength: 4, endurance: 4, injuryChance: 0.07 },
+      { id: "amateur_bout", label: "🏆 Combate Amador de Clube", health: 3, happiness: 9, strength: 5, endurance: 5, cost: 20, injuryChance: 0.11 }
+    ]
+  }
+];
+
+
+
+

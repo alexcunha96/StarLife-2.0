@@ -25,6 +25,20 @@ function getPortraitEntry(sex = "Masculino", presetIndex = 1) {
   return list[idx];
 }
 
+function getNpcPortraitListForSex(sex = "Masculino") {
+  const key = sex === "Feminino" ? "Feminino" : "Masculino";
+  if (typeof AVATAR_NPC_PORTRAIT_CATALOG !== "undefined" && AVATAR_NPC_PORTRAIT_CATALOG[key]?.length) {
+    return AVATAR_NPC_PORTRAIT_CATALOG[key];
+  }
+  return getPortraitListForSex(sex);
+}
+
+function getNpcPortraitEntry(sex = "Masculino", presetIndex = 1) {
+  const list = getNpcPortraitListForSex(sex);
+  const idx = (((Math.max(1, Number(presetIndex) || 1) - 1) % list.length) + list.length) % list.length;
+  return list[idx];
+}
+
 function hashSeedIndex(str, mod) {
   let h = 0;
   const s = String(str || "npc");
@@ -72,9 +86,10 @@ function createDefaultAvatarCustom(sex = "Masculino", presetIndex = 1) {
   };
 }
 
-// Gera um avatar consistente para familiares, amigos, parceiros e filhos.
+// Gera um avatar consistente para familiares, amigos, parceiros, colegas, chefes e funcionários
+// usando exclusivamente os 100 retratos exclusivos de NPCs por género (o jogador nunca os pode escolher).
 function createNpcAvatarCustom(sex = "Masculino", personId = "", preferredSkin = null) {
-  const list = getPortraitListForSex(sex);
+  const list = getNpcPortraitListForSex(sex);
   let chosenPreset = randomNumber(1, list.length);
   if (preferredSkin) {
     const normalizedSkin = normalizePortraitSkinTone(preferredSkin);
@@ -85,12 +100,13 @@ function createNpcAvatarCustom(sex = "Masculino", personId = "", preferredSkin =
       chosenPreset = randomFrom(matches).num;
     }
   }
-  const entry = getPortraitEntry(sex, chosenPreset);
+  const entry = getNpcPortraitEntry(sex, chosenPreset);
   const P = AVATAR_PRESET_PALETTE;
   const isFemale = sex === "Feminino";
 
   return {
     enabled: true,
+    npcExclusive: true,
     npcSeed: `starlife-npc-${personId || createId("npc")}`,
     portraitId: entry.id,
     presetIndex: chosenPreset,
@@ -121,7 +137,8 @@ let appearanceModalState = {
 function resolveAdultEntry(person) {
   const sex = person?.sex === "Feminino" ? "Feminino" : "Masculino";
   const custom = person?.avatarCustom || createDefaultAvatarCustom(sex, currentAvatarIndex);
-  const list = getPortraitListForSex(sex);
+  const isNpcOnly = Boolean(custom.npcExclusive || String(custom.portraitId || "").startsWith("npc_"));
+  const list = isNpcOnly ? getNpcPortraitListForSex(sex) : getPortraitListForSex(sex);
 
   if (custom.portraitId) {
     const byId = list.find(p => p.id === custom.portraitId);
@@ -131,7 +148,8 @@ function resolveAdultEntry(person) {
   const fallbackPreset = custom.presetIndex
     ? Number(custom.presetIndex)
     : hashSeedIndex(custom.npcSeed || person?.id || person?.name, list.length);
-  return { sex, custom, entry: getPortraitEntry(sex, fallbackPreset) };
+  const entry = isNpcOnly ? getNpcPortraitEntry(sex, fallbackPreset) : getPortraitEntry(sex, fallbackPreset);
+  return { sex, custom, entry };
 }
 
 function resolvePortraitUrl(person, previewInEditor = false) {
@@ -356,6 +374,11 @@ function renderAppearanceModal() {
 
   const sex = draft.sex || "Masculino";
   const list = getPortraitListForSex(sex);
+  if (draft.npcExclusive || String(draft.portraitId || "").startsWith("npc_")) {
+    draft.npcExclusive = false;
+    draft.presetIndex = 1;
+    draft.portraitId = list[0]?.id || draft.portraitId;
+  }
   const currentPreset = (((Number(draft.presetIndex) || 1) - 1) % list.length + list.length) % list.length + 1;
   draft.presetIndex = currentPreset;
   const entry = getPortraitEntry(sex, currentPreset);

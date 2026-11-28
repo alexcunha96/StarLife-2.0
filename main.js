@@ -33,19 +33,40 @@ function loadGame() {
     loaded.player.bankAccount ??= null;
     loaded.player.activeRental ??= null;
     loaded.player.personalDebt ??= 0;
+    loaded.player.secondaryArea ??= null;
     loaded.properties ??= [];
+    loaded.landPlots ??= [];
+    loaded.intlRealEstateListings ??= {};
+    loaded.landMarket ??= {};
+    loaded.realEstateUi ??= null;
     loaded.marketListings ??= [];
     loaded.vehicles ??= [];
+    loaded.schoolRoster ??= [];
+    loaded.schoolRosterKey ??= "";
+    loaded.schoolRosterYear ??= loaded.year || new Date().getFullYear();
+    loaded.workRoster ??= [];
+    loaded.workRosterKey ??= "";
+    loaded.workRosterYear ??= loaded.year || new Date().getFullYear();
     loaded.businesses ??= [];
+    loaded.businessMarket ??= typeof generateBusinessMarket === "function" ? generateBusinessMarket() : [];
+    loaded.investments ??= typeof initInvestmentsState === "function" ? initInvestmentsState() : null;
+    loaded.sports ??= typeof initSportsState === "function" ? initSportsState() : null;
+    loaded.worldMarketEvent ??= null;
     loaded.events ??= [];
     loaded.financeHistory ??= [];
     loaded.localNews ??= [];
     loaded.player.illness ??= null;
     loaded.player.pendingPregnancy ??= null;
+    if (loaded.player.pendingPregnancy && loaded.player.pendingPregnancy.monthsRemaining == null) {
+      loaded.player.pendingPregnancy.monthsRemaining = 9;
+    }
+    loaded.player.originCountry ??= loaded.player.country || "Portugal";
+    loaded.player.originCity ??= loaded.player.city || "Lisboa";
     loaded.player.maxAge ??= randomNumber(78, 108);
     loaded.player.orientation ??= "Heterossexual";
     loaded.player.hasHealthInsurance ??= false;
     loaded.player.prisonYears ??= 0;
+    loaded.player.prisonMonths ??= loaded.player.prisonYears > 0 ? loaded.player.prisonYears * 12 : 0;
     loaded.player.criminalRecord ??= false;
     loaded.player.cleanYears ??= 0;
     loaded.player.jackpotWon ??= false;
@@ -55,9 +76,12 @@ function loadGame() {
     loaded.advanceMonths ??= getAdvanceMonths();
     loaded.careerOffers ??= [];
     initializeEducation(loaded.player);
-    loaded.businesses.forEach(b => {
-      b.yearsActive ??= 0;
+    loaded.vehicles.forEach(v => {
+      v.originalValue ??= v.value || 10000;
+      v.ageMonths ??= 0;
+      v.isClassic ??= ["supercar", "limo", "coupe", "retro_scooter", "cruiser"].includes(v.visual);
     });
+    const familyById = new Map();
     loaded.family.forEach(f => {
       f.relationship ??= randomNumber(65, 95);
       f.alive ??= true;
@@ -66,12 +90,75 @@ function loadGame() {
       f.intimateThisYear ??= false;
       f.sti ??= null;
       f.stiKnown ??= false;
+      f.country ??= loaded.player.country || "Portugal";
+      f.city ??= loaded.player.city || "Lisboa";
+      f.phoneHistory ??= [];
+      f.phoneBoostCountThisYear ??= 0;
       if (!f.sex || f.sex === "Outro") {
         f.sex = sexFromRelation(f.relation);
       }
       if (!f.avatarCustom || !f.avatarCustom.npcSeed) {
         f.avatarCustom = createNpcAvatarCustom(f.sex, f.id);
       }
+      if (typeof ensurePersonStats === "function") ensurePersonStats(f);
+      if (f.id) familyById.set(f.id, f);
+    });
+    loaded.schoolRoster = loaded.schoolRoster.map(s => {
+      if (s && s.id && familyById.has(s.id)) {
+        const ref = familyById.get(s.id);
+        ref.inCurrentSchool = s.inCurrentSchool ?? ref.inCurrentSchool ?? true;
+        return ref;
+      }
+      s.relationship ??= randomNumber(38, 65);
+      s.alive ??= true;
+      s.maxAge ??= randomNumber(78, 102);
+      s.country ??= loaded.player.country || "Portugal";
+      s.city ??= loaded.player.city || "Lisboa";
+      s.phoneHistory ??= [];
+      s.phoneBoostCountThisYear ??= 0;
+      if (!s.avatarCustom || !s.avatarCustom.npcSeed) {
+        s.avatarCustom = createNpcAvatarCustom(s.sex || "Masculino", s.id);
+      }
+      if (typeof ensurePersonStats === "function") ensurePersonStats(s);
+      return s;
+    });
+    loaded.workRoster = loaded.workRoster.map(w => {
+      if (w && w.id && familyById.has(w.id)) {
+        const ref = familyById.get(w.id);
+        ref.inCurrentWork = w.inCurrentWork ?? ref.inCurrentWork ?? true;
+        return ref;
+      }
+      w.relationship ??= randomNumber(38, 65);
+      w.alive ??= true;
+      w.maxAge ??= randomNumber(78, 102);
+      w.country ??= loaded.player.country || "Portugal";
+      w.city ??= loaded.player.city || "Lisboa";
+      w.phoneHistory ??= [];
+      w.phoneBoostCountThisYear ??= 0;
+      if (!w.avatarCustom || !w.avatarCustom.npcSeed) {
+        w.avatarCustom = createNpcAvatarCustom(w.sex || "Masculino", w.id);
+      }
+      if (typeof ensurePersonStats === "function") ensurePersonStats(w);
+      return w;
+    });
+    loaded.businesses.forEach(b => {
+      b.yearsActive ??= 0;
+      b.monthsActive ??= (Number(b.yearsActive) || 0) * 12;
+      b.typeId ??= "cafe";
+      b.options ??= [];
+      b.staff ??= 2;
+      b.reputation ??= 65;
+      b.employees = Array.isArray(b.employees) ? b.employees.map(emp => {
+        if (emp && emp.id && familyById.has(emp.id)) {
+          const ref = familyById.get(emp.id);
+          ref.bizId = b.id;
+          ref.bizName = b.name;
+          ref.inCurrentBiz = true;
+          return ref;
+        }
+        return emp;
+      }) : [];
+      if (typeof ensureBusinessEmployees === "function") ensureBusinessEmployees(b);
     });
     return loaded;
   } catch (error) {
@@ -112,7 +199,11 @@ function showGame() {
 function renderHome() {
   const player = game.player;
   $("homePlayerName").textContent = `${player.name} ${player.surname}`;
-  $("homePlayerLocation").textContent = `📍 ${player.city}, ${player.country}`;
+  const originCountry = player.originCountry || player.country;
+  const isEmigrated = originCountry !== player.country;
+  $("homePlayerLocation").textContent = isEmigrated
+    ? `📍 ${player.city}, ${player.country} · Imigrado/a`
+    : `📍 ${player.city}, ${player.country}`;
   const currentMonth = Number(game.month) || 0;
   $("homeAge").textContent = currentMonth > 0 ? `${player.age} · ${currentMonth}m` : String(player.age);
   const advanceBtn = $("advanceYearBtn");
@@ -131,6 +222,16 @@ function renderHome() {
   if ($("identityValue")) {
     $("identityValue").textContent = `${player.sex} · ${player.orientation || "Heterossexual"}`;
   }
+  const originRow = $("originCountryRow");
+  const originVal = $("originCountryValue");
+  if (originRow && originVal) {
+    if (isEmigrated) {
+      originRow.classList.remove("hidden");
+      originVal.textContent = `${player.originCity ? player.originCity + ", " : ""}${originCountry}`;
+    } else {
+      originRow.classList.add("hidden");
+    }
+  }
   $("educationValue").textContent = player.education;
   $("jobValue").textContent = player.job
     ? `${player.job}${player.employer ? ` (${player.employer})` : ""}`
@@ -140,11 +241,19 @@ function renderHome() {
 
   const prisonNotice = $("prisonNotice");
   if (prisonNotice) {
-    if (player.prisonYears > 0) {
+    const pMonths = Number(player.prisonMonths) || (Number(player.prisonYears) || 0) * 12;
+    if (pMonths > 0) {
+      const yrs = Math.floor(pMonths / 12);
+      const remM = pMonths % 12;
+      const timeText = yrs > 0 && remM > 0
+        ? `${yrs} ${yrs === 1 ? "ano" : "anos"} e ${remM} ${remM === 1 ? "mês" : "meses"} restantes`
+        : yrs > 0
+          ? `${yrs} ${yrs === 1 ? "ano restante" : "anos restantes"}`
+          : `${remM} ${remM === 1 ? "mês restante" : "meses restantes"}`;
       prisonNotice.classList.remove("hidden");
       prisonNotice.innerHTML = `
         <div class="event-item negative" style="margin: 0;">
-          🔒 <strong>Em cumprimento de pena de prisão</strong>: ${player.prisonYears} ${player.prisonYears === 1 ? "ano restante" : "anos restantes"}.
+          🔒 <strong>Em cumprimento de pena de prisão</strong>: ${timeText}.
         </div>
       `;
     } else {
@@ -251,14 +360,26 @@ function renderPatrimony() {
   }
   if ($("patrimonyAssetsMeta")) {
     const props = game.properties.length;
+    const lands = (game.landPlots || []).length;
     const vehs = game.vehicles.length;
-    $("patrimonyAssetsMeta").textContent = (props + vehs) > 0
-      ? `${props} ${props === 1 ? "imóvel" : "imóveis"} · ${vehs} ${vehs === 1 ? "veículo" : "veículos"}`
-      : "Ainda sem imóveis nem veículos";
+    $("patrimonyAssetsMeta").textContent = (props + lands + vehs) > 0
+      ? `${props} ${props === 1 ? "imóvel" : "imóveis"}${lands > 0 ? ` · ${lands} ${lands === 1 ? "terreno" : "terrenos"}` : ""} · ${vehs} ${vehs === 1 ? "veículo" : "veículos"}`
+      : "Ainda sem imóveis, terrenos nem veículos";
+  }
+  if ($("patrimonyInvestMeta")) {
+    const invVal = typeof getTotalInvestmentsValue === "function" ? getTotalInvestmentsValue() : 0;
+    const rentedCount = (game.properties || []).filter(p => p.status === "rented_out").length;
+    const landCount = (game.landPlots || []).length;
+    $("patrimonyInvestMeta").textContent = (invVal > 0 || rentedCount > 0 || landCount > 0)
+      ? `Carteira: ${money(invVal)} · ${rentedCount} imóveis · ${landCount} terrenos`
+      : "Ações, NFTs, Criptos, Imobiliário & Terrenos";
   }
 
   renderBankSection();
   renderMyAssets();
+  if (typeof renderInvestmentsSection === "function") {
+    renderInvestmentsSection();
+  }
 }
 
 let careerJobView = "menu";
@@ -334,10 +455,10 @@ function renderCareer() {
             <div class="info-row"><span>Desempenho</span><strong>${player.jobPerformance ?? 50}%</strong></div>
             <div class="button-list" style="margin-top: 10px;">
               <button type="button" class="primary-btn full-width" id="workHarderBtn" ${player.workedHardThisYear ? "disabled" : ""}>
-                ${player.workedHardThisYear ? "💪 Já trabalhaste mais este ano" : "💪 Trabalhar Mais"}
+                ${player.workedHardThisYear ? (getAdvanceMonths() < 12 ? "💪 Já trabalhaste neste período" : "💪 Já trabalhaste mais este ano") : "💪 Trabalhar Mais"}
               </button>
               <button type="button" class="secondary-btn full-width" id="requestRaiseBtn" ${player.askedRaiseThisYear ? "disabled" : ""}>
-                ${player.askedRaiseThisYear ? "📈 Pedido já feito este ano" : "📈 Pedir Promoção / Aumento"}
+                ${player.askedRaiseThisYear ? (getAdvanceMonths() < 12 ? "📈 Pedido feito neste período" : "📈 Pedido já feito este ano") : "📈 Pedir Promoção / Aumento"}
               </button>
               <button type="button" class="small-btn danger-btn full-width" id="quitJobBtn">🚪 Demitir-se</button>
             </div>
@@ -346,6 +467,13 @@ function renderCareer() {
           $("workHarderBtn")?.addEventListener("click", workHarder);
           $("requestRaiseBtn")?.addEventListener("click", requestPromotionOrRaise);
           $("quitJobBtn")?.addEventListener("click", quitCurrentJob);
+
+          const workPeopleSlot = document.createElement("div");
+          workPeopleSlot.id = "workPeopleContainer";
+          jobContainer.appendChild(workPeopleSlot);
+          if (typeof renderWorkPeopleSection === "function") {
+            renderWorkPeopleSection();
+          }
         }
 
         const degreeLabel = player.degreeArea ? (getCourseByArea(player.degreeArea)?.name || player.education) : "Requer curso superior";
@@ -494,6 +622,29 @@ function renderGame() {
   if (trophiesMeta && typeof getUnlockedTrophies === "function" && typeof achievementsCatalog !== "undefined") {
     trophiesMeta.textContent = `${getUnlockedTrophies().length}/${achievementsCatalog.length} troféus desbloqueados`;
   }
+  const immMeta = $("immigrationStatusMeta");
+  if (immMeta && game?.player) {
+    const p = game.player;
+    const orig = p.originCountry || p.country;
+    immMeta.textContent = p.country !== orig
+      ? `Imigrado/a em ${p.country} · Regressar a ${orig}`
+      : `A viver no país de origem (${p.country}) · Imigrar`;
+  }
+  if ($("sportsActivityMeta")) {
+    const sp = typeof ensureSportsState === "function" ? ensureSportsState() : null;
+    const activeSubCount = sp ? Object.keys(sp.subscriptions || {}).length : 0;
+    $("sportsActivityMeta").textContent = activeSubCount > 0
+      ? `${activeSubCount} ${activeSubCount === 1 ? "plano ativo" : "planos ativos"} · Forma física ${Math.round(sp.stats.fitness)}%`
+      : "Ginásio, CrossFit, Corrida, Ciclismo, Futebol, Natação e Boxe";
+  }
+  if (typeof renderSportsSection === "function" && !$("sportsSectionContent")?.classList.contains("hidden")) {
+    renderSportsSection();
+  }
+  if ($("barActivityMeta")) $("barActivityMeta").textContent = `Socializar e conhecer pessoas · ${money(18)}`;
+  if ($("clubActivityMeta")) $("clubActivityMeta").textContent = `Música, dança e novos contactos · ${money(30)}`;
+  if ($("footballActivityMeta")) $("footballActivityMeta").textContent = `Torcida, convívio e amizades · ${money(25)}`;
+  if ($("vacationActivityMeta")) $("vacationActivityMeta").textContent = `Recuperar energia e bem-estar · ${money(350)}`;
+  if ($("lotteryActivityMeta")) $("lotteryActivityMeta").textContent = `Tentar a sorte no Euromilhões · ${money(25)}`;
 }
 
 function resetCareerHub() {
@@ -511,12 +662,15 @@ function openCareerSub(subId) {
 
 function resetPatrimonyHub() {
   $("patrimonyHub")?.classList.remove("hidden");
-  ["subBank", "subMyAssets", "shopHousing", "shopVehicles"].forEach(id => $(id)?.classList.add("hidden"));
+  ["subBank", "subMyAssets", "shopHousing", "shopVehicles", "subInvestments"].forEach(id => $(id)?.classList.add("hidden"));
 }
 
 function openPatrimonySub(subId) {
   $("patrimonyHub")?.classList.add("hidden");
-  ["subBank", "subMyAssets", "shopHousing", "shopVehicles"].forEach(id => $(id)?.classList.toggle("hidden", id !== subId));
+  ["subBank", "subMyAssets", "shopHousing", "shopVehicles", "subInvestments"].forEach(id => $(id)?.classList.toggle("hidden", id !== subId));
+  if (subId === "subInvestments" && typeof renderInvestmentsSection === "function") {
+    renderInvestmentsSection();
+  }
 }
 
 function resetPeopleHub() {
@@ -538,7 +692,10 @@ function showTab(tabId) {
   if (tabId === "careerTab") resetCareerHub();
   if (tabId === "patrimonyTab") resetPatrimonyHub();
   if (tabId === "peopleTab") resetPeopleHub();
-  if (tabId === "activitiesTab") setMedicalCenterOpen(false);
+  if (tabId === "activitiesTab") {
+    setMedicalCenterOpen(false);
+    if (typeof setSportsOpen === "function") setSportsOpen(false);
+  }
 }
 
 function boot() {
@@ -571,12 +728,20 @@ function boot() {
   $("goToSocialVenuesBtn")?.addEventListener("click", () => showTab("activitiesTab"));
   $("pastRelationsBtn")?.addEventListener("click", openPastModal);
 
-  $("gymActivityBtn")?.addEventListener("click", () => doLifestyleActivity("gym"));
+  $("sportsActivityBtn")?.addEventListener("click", () => {
+    if (typeof setSportsOpen === "function") setSportsOpen(true);
+  });
+  $("closeSportsBtn")?.addEventListener("click", () => {
+    if (typeof setSportsOpen === "function") setSportsOpen(false);
+  });
   $("barActivityBtn")?.addEventListener("click", () => visitSocialVenue("bar"));
   $("clubActivityBtn")?.addEventListener("click", () => visitSocialVenue("club"));
   $("footballActivityBtn")?.addEventListener("click", () => visitSocialVenue("football"));
   $("vacationActivityBtn")?.addEventListener("click", () => doLifestyleActivity("vacation"));
   $("lotteryActivityBtn")?.addEventListener("click", () => doLifestyleActivity("lottery"));
+  $("immigrationActivityBtn")?.addEventListener("click", () => {
+    if (typeof openImmigrationModal === "function") openImmigrationModal();
+  });
   $("crimeActivityBtn")?.addEventListener("click", () => doLifestyleActivity("crime"));
 
   $("openMedicalCenterBtn")?.addEventListener("click", () => setMedicalCenterOpen(true));
@@ -584,7 +749,6 @@ function boot() {
   $("toggleHealthInsuranceBtn")?.addEventListener("click", toggleHealthInsurance);
   $("openTrophiesActivityBtn")?.addEventListener("click", openAchievementsModal);
   $("settingsBtn")?.addEventListener("click", openSettingsModal);
-  $("editAppearanceActivityBtn")?.addEventListener("click", () => openAppearanceModal("game"));
   $("headerAvatarContainer")?.addEventListener("click", () => openAppearanceModal("game"));
   $("openLocalNewsArchiveBtn")?.addEventListener("click", openLocalNewsArchiveModal);
   $("openTreeViewBtn")?.addEventListener("click", openPeopleTree);

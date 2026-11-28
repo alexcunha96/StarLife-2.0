@@ -7,7 +7,7 @@
   <meta name="description" content="A tua vida. As tuas escolhas. Simulador de vida interativo.">
   <meta property="og:title" content="StarLife">
   <meta property="og:description" content="A tua vida. As tuas escolhas. Simulador de vida interativo.">
-  <link rel="stylesheet" href="style.css?v=20261127_15">
+  <link rel="stylesheet" href="style.css?v=20261128_21">
 </head>
 <body>
 
@@ -181,6 +181,7 @@
             </div>
             <div class="info-list">
               <div class="info-row"><span>Identidade</span><strong id="identityValue">Masculino · Heterossexual</strong></div>
+              <div class="info-row hidden" id="originCountryRow"><span>País de Origem</span><strong id="originCountryValue">Portugal</strong></div>
               <div class="info-row"><span>Morada</span><strong id="housingSummary">Casa dos Pais</strong></div>
               <div class="info-row"><span>Escolaridade</span><strong id="educationValue">Sem escolaridade</strong></div>
               <div class="info-row"><span>Profissão</span><strong id="jobValue">Sem profissão</strong></div>
@@ -280,8 +281,13 @@
             <h3>🏢 Empresas & Negócios</h3>
           </div>
           <div class="panel">
-            <button type="button" id="createBusinessBtn" class="primary-btn full-width" style="margin-bottom: 12px;">+ Criar Novo Negócio</button>
+            <button type="button" id="createBusinessBtn" class="primary-btn full-width" style="margin-bottom: 12px;">+ Criar Nova Empresa / Negócio</button>
             <div id="businessList"></div>
+          </div>
+          <div class="panel" style="margin-top: 12px;">
+            <h3>🛒 Mercado de Empresas (Comprar Negócios)</h3>
+            <p class="muted" style="margin: 4px 0 10px;">Compra empresas já existentes com equipa e reputação ou cria a tua do zero.</p>
+            <div id="businessMarketList"></div>
           </div>
         </div>
       </section>
@@ -335,6 +341,14 @@
                 </span>
                 <span class="menu-chevron">›</span>
               </button>
+              <button type="button" class="menu-row" data-patrimony-sub="subInvestments">
+                <span class="menu-icon tint-green">📈</span>
+                <span class="menu-row-text">
+                  <strong>Investimentos</strong>
+                  <small id="patrimonyInvestMeta">Ações, NFTs, Criptos, Imobiliário & Terrenos</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
             </div>
           </div>
         </div>
@@ -370,6 +384,14 @@
           </div>
           <div id="vehiclesSectionContainer"></div>
         </div>
+
+        <div id="subInvestments" class="sub-content hidden">
+          <div class="subpage-header">
+            <button type="button" class="back-btn" data-patrimony-back>← Voltar</button>
+            <h3>📈 Investimentos</h3>
+          </div>
+          <div id="investmentsSectionContainer"></div>
+        </div>
       </section>
 
       <!-- SEPARADOR 4: PESSOAS -->
@@ -384,6 +406,8 @@
               <button type="button" class="segmented-btn" data-people-filter="family">Família</button>
               <button type="button" class="segmented-btn" data-people-filter="romance">Romance</button>
               <button type="button" class="segmented-btn" data-people-filter="friends">Amigos</button>
+              <button type="button" class="segmented-btn" data-people-filter="school">Escola</button>
+              <button type="button" class="segmented-btn" data-people-filter="work">Trabalho</button>
             </div>
             <div id="peopleList" class="people-list"></div>
           </div>
@@ -459,19 +483,11 @@
                 </span>
                 <span class="menu-chevron">›</span>
               </button>
-              <button type="button" id="gymActivityBtn" class="menu-row">
-                <span class="menu-icon tint-green">💪</span>
+              <button type="button" id="sportsActivityBtn" class="menu-row">
+                <span class="menu-icon tint-green">🏅</span>
                 <span class="menu-row-text">
-                  <strong>Ginásio & Treino</strong>
-                  <small>Treinar e conhecer pessoas no ginásio (14+ · 60 €)</small>
-                </span>
-                <span class="menu-chevron">›</span>
-              </button>
-              <button type="button" id="editAppearanceActivityBtn" class="menu-row">
-                <span class="menu-icon tint-purple">✏️</span>
-                <span class="menu-row-text">
-                  <strong>Aparência & Visual</strong>
-                  <small>Alterar cabelo, estilo, óculos e barba do avatar</small>
+                  <strong>Desporto</strong>
+                  <small id="sportsActivityMeta">Ginásio, CrossFit, Corrida, Ciclismo, Futebol, Natação e Boxe</small>
                 </span>
                 <span class="menu-chevron">›</span>
               </button>
@@ -485,7 +501,7 @@
                 <span class="menu-icon tint-amber">🍺</span>
                 <span class="menu-row-text">
                   <strong>Bares & Copos</strong>
-                  <small>Socializar, eventos aleatórios e fazer amigos (18+ · 18 €)</small>
+                  <small id="barActivityMeta">Socializar, eventos aleatórios e fazer amigos (18+ · 18 €)</small>
                 </span>
                 <span class="menu-chevron">›</span>
               </button>
@@ -493,7 +509,7 @@
                 <span class="menu-icon tint-purple">🪩</span>
                 <span class="menu-row-text">
                   <strong>Discotecas & Noite</strong>
-                  <small>Pista de dança, música e novas amizades (18+ · 30 €)</small>
+                  <small id="clubActivityMeta">Pista de dança, música e novas amizades (18+ · 30 €)</small>
                 </span>
                 <span class="menu-chevron">›</span>
               </button>
@@ -501,7 +517,7 @@
                 <span class="menu-icon tint-green">⚽</span>
                 <span class="menu-row-text">
                   <strong>Jogos de Futebol</strong>
-                  <small>Ir ao estádio, vibrar e conhecer adeptos (10+ · 25 €)</small>
+                  <small id="footballActivityMeta">Ir ao estádio, vibrar e conhecer adeptos (10+ · 25 €)</small>
                 </span>
                 <span class="menu-chevron">›</span>
               </button>
@@ -515,7 +531,7 @@
                 <span class="menu-icon tint-blue">🏖️</span>
                 <span class="menu-row-text">
                   <strong>Férias de Descanso</strong>
-                  <small>Aumentar felicidade e relaxar (350 €)</small>
+                  <small id="vacationActivityMeta">Aumentar felicidade e relaxar (350 €)</small>
                 </span>
                 <span class="menu-chevron">›</span>
               </button>
@@ -523,7 +539,21 @@
                 <span class="menu-icon tint-amber">🎟️</span>
                 <span class="menu-row-text">
                   <strong>Lotaria Nacional</strong>
-                  <small>Tentar a sorte com prémio ou jackpot (18+ · 25 €)</small>
+                  <small id="lotteryActivityMeta">Tentar a sorte com prémio ou jackpot (18+ · 25 €)</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <h3 class="section-heading">Viagens & Imigração</h3>
+            <div class="menu-list">
+              <button type="button" id="immigrationActivityBtn" class="menu-row">
+                <span class="menu-icon tint-blue">🛂</span>
+                <span class="menu-row-text">
+                  <strong>Imigração & País</strong>
+                  <small id="immigrationStatusMeta">Imigrar para outro país ou regressar ao país de origem</small>
                 </span>
                 <span class="menu-chevron">›</span>
               </button>
@@ -633,6 +663,14 @@
           </div>
           <div id="healthActionContainer"></div>
         </div>
+
+        <div id="sportsSectionContent" class="sub-content hidden">
+          <div class="subpage-header">
+            <button type="button" id="closeSportsBtn" class="back-btn">← Voltar</button>
+            <h3>🏅 Desporto</h3>
+          </div>
+          <div id="sportsContainer"></div>
+        </div>
       </section>
     </main>
 
@@ -671,12 +709,12 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script src="data.js?v=20261127_15"></script>
-  <script src="utils.js?v=20261127_15"></script>
-  <script src="avatar.js?v=20261127_15"></script>
-  <script src="economy.js?v=20261127_15"></script>
-  <script src="life.js?v=20261127_15"></script>
-  <script src="setup.js?v=20261127_15"></script>
-  <script src="main.js?v=20261127_15"></script>
+  <script src="data.js?v=20261128_21"></script>
+  <script src="utils.js?v=20261128_21"></script>
+  <script src="avatar.js?v=20261128_21"></script>
+  <script src="economy.js?v=20261128_21"></script>
+  <script src="life.js?v=20261128_21"></script>
+  <script src="setup.js?v=20261128_21"></script>
+  <script src="main.js?v=20261128_21"></script>
 </body>
 </html>
