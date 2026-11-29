@@ -2556,12 +2556,104 @@ function proposeMarriage(memberId) {
 
   if (member.relationship < 70) { showToast("A relação ainda precisa de ser mais forte (70%+)."); return; }
 
+  openWeddingPlannerModal(member.id);
+}
+
+function openWeddingPlannerModal(memberId) {
+  const member = findPersonById(memberId);
+  if (!member || !member.alive) return;
+  const modal = $("customModal");
+  if (!modal) return;
+  const venues = typeof WEDDING_VENUES !== "undefined" ? WEDDING_VENUES : [{ id: "civil", label: "Registo Civil", cost: 350, happiness: 14, fame: 0, desc: "Cerimónia simples." }];
+  const regimes = typeof MARITAL_REGIMES !== "undefined" ? MARITAL_REGIMES : [{ id: "comunhao", label: "Comunhão de Adquiridos", divorceSplit: 0.38, trustPenalty: 0, desc: "Partilha de bens." }];
+  const state = { venueId: venues[0].id, regimeId: regimes[0].id };
+
+  const renderModal = () => {
+    const v = venues.find(x => x.id === state.venueId) || venues[0];
+    const r = regimes.find(x => x.id === state.regimeId) || regimes[0];
+    modal.innerHTML = `
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Planear Casamento">
+        <h3>💍 Planear Casamento com ${escapeHTML(member.name)}</h3>
+        <p class="muted" style="margin: 4px 0 10px;">Escolhe o estilo da cerimónia e o regime de bens (acordo pré-nupcial).</p>
+        <h4 style="margin: 8px 0 6px;">📍 Cerimónia</h4>
+        <div class="button-list">
+          ${venues.map(item => `
+            <button type="button" class="secondary-btn full-width${item.id === state.venueId ? " active-choice-btn" : ""}" style="text-align:left;" data-wed-venue="${item.id}">
+              <strong>${escapeHTML(item.label)} · ${money(item.cost)}</strong>
+              <small style="display:block; font-weight:500; color:var(--text-muted);">${escapeHTML(item.desc)}</small>
+            </button>
+          `).join("")}
+        </div>
+        <h4 style="margin: 12px 0 6px;">📜 Regime de Bens</h4>
+        <div class="button-list">
+          ${regimes.map(item => `
+            <button type="button" class="secondary-btn full-width${item.id === state.regimeId ? " active-choice-btn" : ""}" style="text-align:left;" data-wed-regime="${item.id}">
+              <strong>${escapeHTML(item.label)}</strong>
+              <small style="display:block; font-weight:500; color:var(--text-muted);">${escapeHTML(item.desc)}</small>
+            </button>
+          `).join("")}
+        </div>
+        <div class="info-row" style="margin-top:10px;"><span>Custo Total</span><strong>${money(v.cost)}</strong></div>
+        <div class="modal-buttons">
+          <button type="button" class="primary-btn full-width" id="confirmWeddingBtn">💍 Casar Agora (${money(v.cost)})</button>
+          <button type="button" class="secondary-btn full-width" onclick="closeCustomModal()">Cancelar</button>
+        </div>
+      </div>
+    `;
+    modal.querySelectorAll("[data-wed-venue]").forEach(btn => {
+      btn.onclick = () => { state.venueId = btn.dataset.wedVenue; renderModal(); };
+    });
+    modal.querySelectorAll("[data-wed-regime]").forEach(btn => {
+      btn.onclick = () => { state.regimeId = btn.dataset.wedRegime; renderModal(); };
+    });
+    const confirmBtn = $("confirmWeddingBtn");
+    if (confirmBtn) {
+      confirmBtn.onclick = () => completeWedding(member.id, v.id, r.id);
+    }
+  };
+
+  renderModal();
+  modal.classList.remove("hidden");
+}
+
+function completeWedding(memberId, venueId, regimeId) {
+  const member = findPersonById(memberId);
+  const player = game.player;
+  if (!member || !member.alive) return;
+  const v = (WEDDING_VENUES || []).find(x => x.id === venueId) || { id: "civil", label: "Registo Civil", cost: 350, happiness: 14, fame: 0 };
+  const r = (MARITAL_REGIMES || []).find(x => x.id === regimeId) || { id: "comunhao", label: "Comunhão de Adquiridos", divorceSplit: 0.38, trustPenalty: 0 };
+
+  if (player.bank < v.cost) { showToast(`Precisas de ${money(v.cost)} para esta cerimónia.`); return; }
+
+  // Em separação de bens com relação abaixo de 80%, parceiro pode ficar desconfiado mas aceita ou recusa ligeiramente
+  if (r.id === "separacao" && member.relationship < 76 && Math.random() < 0.25) {
+    member.relationship = clamp(member.relationship - 10);
+    addEvent(`${member.name} não gostou da exigência de separação total de bens e adiou o casamento.`, "negative");
+    showToast(`${member.name} recusou assinar o acordo pré-nupcial!`);
+    closeCustomModal();
+    saveGame();
+    renderGame();
+    return;
+  }
+
+  player.bank -= v.cost;
   member.relation = member.sex === "Feminino" ? "Esposa" : (member.sex === "Masculino" ? "Marido" : "Cônjuge");
   member.maritalStatus = "Casado/a";
   member.inPast = false;
+  member.maritalRegime = r.id;
+  player.maritalRegime = r.id;
+  if (r.trustPenalty) member.relationship = clamp(member.relationship + r.trustPenalty);
   syncWorkOrBizPersonToFamily(member);
-  player.happiness = clamp(player.happiness + 15);
-  addEvent(`Casaste-te com ${member.name} ${member.surname}! 💍`, "positive");
+
+  player.happiness = clamp(player.happiness + (v.happiness || 15));
+  if (v.fame > 0 && typeof grantSocialFame === "function") grantSocialFame(v.fame);
+  addFinanceEvent(`Casamento (${v.label}): -${money(v.cost)}.`);
+  addEvent(`💍 Casaste-te com ${member.name} ${member.surname} (${v.label} · ${r.label})!`, "positive");
+  addLocalNews({
+    category: "💍 Sociedade",
+    tone: "positive",
+    title: `${player.name} ${player.surname} e ${member.name} ${member.surname} celebram casamento em ${player.city}!`
+  });
   showToast(`Casamento com ${member.name}!`);
   closeCustomModal();
   saveGame();
@@ -3111,15 +3203,23 @@ function endRomanticRelation(memberId) {
       if (wasMarried) {
         member.relation = "Ex-Cônjuge";
         member.maritalStatus = "Divorciado/a";
+        const regimeId = member.maritalRegime || game.player.maritalRegime || "comunhao";
+        const regimeInfo = (typeof MARITAL_REGIMES !== "undefined" ? MARITAL_REGIMES : []).find(r => r.id === regimeId);
+        const hasLovers = (game.family || []).some(f => f.alive && f.relation === "Amante");
+        let splitRate = regimeInfo ? regimeInfo.divorceSplit : 0.25;
+        if (hasLovers && regimeId !== "separacao") splitRate = Math.min(0.50, splitRate + 0.12);
         if (game.player.bank > 0) {
-          const split = Math.round(game.player.bank * 0.2);
+          const split = Math.round(game.player.bank * splitRate);
           game.player.bank -= split;
-          addFinanceEvent(`Custos de divórcio: -${money(split)}.`);
+          const regLbl = regimeId === "separacao" ? "Separação de Bens" : (hasLovers ? "Comunhão + Agravamento por Traição" : "Comunhão de Adquiridos");
+          addFinanceEvent(`Partilha de divórcio (${regLbl}): -${money(split)}.`);
+          addEvent(`⚖️ Divórcio em regime de ${regLbl}: pagaste ${money(split)} na partilha.`, "negative");
         }
+        game.player.maritalRegime = null;
         addLocalNews({
           category: "💔 Sociedade",
           tone: "neutral",
-          title: `Divórcio comentado em ${game.player.city} envolve ${member.name} ${member.surname} e partilha de bens.`
+          title: `Divórcio comentado em ${game.player.city} envolve ${member.name} ${member.surname} (${regimeId === "separacao" ? "com acordo pré-nupcial" : "com forte partilha de bens"}).`
         });
       } else if (wasLover) {
         member.relation = "Ex-Amante";
@@ -4498,15 +4598,12 @@ function doLifestyleActivity(type) {
     return;
   }
   if (type === "vacation") {
-    const cost = 350;
-    if (player.bank < cost) { showToast(`Precisas de ${money(cost)}.`); return; }
-    player.bank -= cost;
-    const hapBoost = Math.max(5, Math.round(16 * stepScale));
-    player.happiness = clamp(player.happiness + hapBoost);
-    player.health = clamp(player.health + (getAdvanceMonths() >= 6 ? 3 : 1));
-    player.didLifestyleActionThisYear = true;
-    addEvent("Tiraste férias e recarregaste baterias! 🏖️", "positive");
-    showToast(`Felicidade +${hapBoost}%`);
+    openVacationModal();
+    return;
+  } else if (type === "crime") {
+    if (player.age < 15) { showToast("Disponível a partir dos 15 anos."); return; }
+    openCrimeHubModal();
+    return;
   } else if (type === "lottery") {
     if (player.age < 18) { showToast("Precisas de ter 18 anos para jogar na lotaria."); return; }
     const cost = 25;
@@ -4537,58 +4634,6 @@ function doLifestyleActivity(type) {
     } else {
       addEvent("Jogaste na lotaria, mas não saiu desta vez. 🎟️", "neutral");
       showToast("Sem prémio desta vez.");
-    }
-  } else if (type === "crime") {
-    if (player.age < 16) { showToast("Disponível a partir dos 16 anos."); return; }
-    player.didLifestyleActionThisYear = true;
-    if (Math.random() < 0.35) {
-      const loot = randomNumber(250, 900);
-      player.bank += loot;
-      player.happiness = clamp(player.happiness + 6);
-      addFinanceEvent(`Golpe bem-sucedido: +${money(loot)}.`);
-      addEvent(`O golpe resultou e ganhaste ${money(loot)}! 🕶️`, "positive");
-      showToast(`Ganhaste ${money(loot)}!`);
-    } else if (player.age >= 18 && Math.random() < 0.5) {
-      const years = randomNumber(1, 3);
-      const fine = randomNumber(250, 700);
-      player.bank -= fine;
-      player.prisonYears = years;
-      player.prisonMonths = years * 12;
-      player.criminalRecord = true;
-      player.cleanYears = 0;
-      if (player.job && !player.retired) {
-        player.job = "";
-        player.salary = 0;
-      }
-      player.health = clamp(player.health - 8);
-      player.happiness = clamp(player.happiness - 20);
-      addFinanceEvent(`Multa judicial: -${money(fine)}.`);
-      const jailMsg = `⚖️ Foste condenado/a a ${years} ${years === 1 ? "ano" : "anos"} de prisão e pagaste ${money(fine)} de multa!`;
-      addEvent(jailMsg, "negative");
-      addLocalNews({
-        category: "🚨 Polícia",
-        tone: "negative",
-        title: `Tribunal de ${player.city} condena ${player.name} ${player.surname} a ${years} ${years === 1 ? "ano" : "anos"} de prisão.`
-      });
-      saveGame();
-      renderGame();
-      showEventNotificationModal("⚖️ Condenação Judicial", jailMsg);
-      return;
-    } else {
-      const fine = randomNumber(300, 1100);
-      player.bank -= fine;
-      player.criminalRecord = true;
-      player.cleanYears = 0;
-      player.health = clamp(player.health - 10);
-      player.happiness = clamp(player.happiness - 12);
-      addFinanceEvent(`Multa/perda por atividade ilegal: -${money(fine)}.`);
-      addEvent(`Foste apanhado/a e perdeste ${money(fine)}! 🚨`, "negative");
-      addLocalNews({
-        category: "🚨 Polícia",
-        tone: "negative",
-        title: `Polícia de ${player.city} detém suspeito/a após tentativa falhada de golpe no centro da cidade.`
-      });
-      showToast(`Apanhado/a! Perdeste ${money(fine)}.`);
     }
   }
 
@@ -4758,14 +4803,19 @@ function toggleHealthInsurance() {
   renderGame();
 }
 
+function hideAllActivitySubpages() {
+  ["medicalCenterContent", "sportsSectionContent", "socialMediaSectionContent", "petsSectionContent"].forEach(id => {
+    $(id)?.classList.add("hidden");
+  });
+}
+
 function setMedicalCenterOpen(isOpen) {
   const hub = $("activitiesHub");
   const content = $("medicalCenterContent");
-  const sportsContent = $("sportsSectionContent");
   const actionContainer = $("healthActionContainer");
   if (!hub || !content) return;
 
-  if (sportsContent) sportsContent.classList.add("hidden");
+  hideAllActivitySubpages();
   if (isOpen) {
     hub.classList.add("hidden");
     content.classList.remove("hidden");
@@ -4778,7 +4828,7 @@ function setMedicalCenterOpen(isOpen) {
 }
 
 /* =========================================
-   DESPORTO INTERATIVO (SUBSCRIÇÕES, CONTRATOS & TREINOS)
+   DESPORTO INTERATIVO (SUBSCRIÇÕES, CONTRATOS, TREINOS & COMPETIÇÕES)
 ========================================= */
 
 function initSportsState() {
@@ -4793,6 +4843,9 @@ function initSportsState() {
       sessionsTotal: 0
     },
     sessionUsedThisPeriod: {},
+    compUsedThisPeriod: {},
+    competitions: {},
+    sponsors: {},
     marathonsCompleted: 0,
     matchesPlayed: 0
   };
@@ -4812,6 +4865,9 @@ function ensureSportsState() {
   game.sports.stats.endurance = clamp(Number(game.sports.stats.endurance) || 20);
   game.sports.stats.sessionsTotal = Number(game.sports.stats.sessionsTotal) || 0;
   game.sports.sessionUsedThisPeriod ??= {};
+  game.sports.compUsedThisPeriod ??= {};
+  game.sports.competitions ??= {};
+  game.sports.sponsors ??= {};
   game.sports.marathonsCompleted = Number(game.sports.marathonsCompleted) || 0;
   game.sports.matchesPlayed = Number(game.sports.matchesPlayed) || 0;
   return game.sports;
@@ -4825,10 +4881,9 @@ function getSportById(sportId) {
 function setSportsOpen(isOpen) {
   const hub = $("activitiesHub");
   const content = $("sportsSectionContent");
-  const medContent = $("medicalCenterContent");
   if (!hub || !content) return;
 
-  if (medContent) medContent.classList.add("hidden");
+  hideAllActivitySubpages();
   if (isOpen) {
     hub.classList.add("hidden");
     content.classList.remove("hidden");
@@ -5035,6 +5090,29 @@ function openSportDetailModal(sportId) {
     `;
   }).join("");
 
+  let competitionHtml = "";
+  if (typeof COMPETITIVE_SPORT_IDS !== "undefined" && COMPETITIVE_SPORT_IDS.includes(sport.id)) {
+    const rec = st.competitions[sport.id] || { wins: 0, medals: 0 };
+    const rankObj = getSportCompetitionRank(rec.wins);
+    const activeSponsor = st.sponsors[sport.id] || null;
+    const compUsed = Boolean(st.compUsedThisPeriod[sport.id]);
+    const canSignSponsor = rankObj.sponsorMonthly > 0 && (!activeSponsor || activeSponsor.monthly < rankObj.sponsorMonthly);
+    competitionHtml = `
+      <h4 style="margin-top: 14px; margin-bottom: 6px;">🏆 Competições & Carreira</h4>
+      <div class="sport-active-sub-box">
+        <div class="info-row"><span>Escalão Atual</span><strong>${escapeHTML(rankObj.label)}</strong></div>
+        <div class="info-row"><span>Vitórias · Medalhas</span><strong>${rec.wins} vitórias · 🏅 ${rec.medals}</strong></div>
+        <div class="info-row"><span>Patrocínio Desportivo</span><strong>${activeSponsor ? `+${money(activeSponsor.monthly)}/mês` : "Sem patrocínio"}</strong></div>
+        <div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">
+          <button type="button" class="primary-btn full-width" ${compUsed ? "disabled" : ""} onclick="enterSportCompetition('${sport.id}')">
+            ${compUsed ? "Já competiste neste período" : `🏆 Competir em Torneio ${escapeHTML(rankObj.label)} (${money(rankObj.entryCost)})`}
+          </button>
+          ${canSignSponsor ? `<button type="button" class="secondary-btn full-width" onclick="signSportSponsorContract('${sport.id}')">✍️ Assinar Patrocínio (+${money(rankObj.sponsorMonthly)}/mês)</button>` : ""}
+        </div>
+      </div>
+    `;
+  }
+
   modal.innerHTML = `
     <div class="modal-card" role="dialog" aria-modal="true" aria-label="${escapeHTML(sport.name)}">
       <h3>${sport.icon} ${escapeHTML(sport.name)}</h3>
@@ -5045,6 +5123,8 @@ function openSportDetailModal(sportId) {
       <h4 style="margin-top: 10px; margin-bottom: 6px;">🎯 Praticar Agora ${usedThisPeriod ? "(Já treinaste neste período)" : ""}</h4>
       <div class="button-list">${sessionsHtml}</div>
 
+      ${competitionHtml}
+
       <h4 style="margin-top: 14px; margin-bottom: 6px;">📋 Subscrições, Contratos & Tarifas</h4>
       <div class="button-list">${plansHtml}</div>
 
@@ -5054,6 +5134,87 @@ function openSportDetailModal(sportId) {
     </div>
   `;
   modal.classList.remove("hidden");
+}
+
+function getSportCompetitionRank(wins = 0) {
+  const ranks = typeof SPORTS_COMPETITION_RANKS !== "undefined" ? SPORTS_COMPETITION_RANKS : [
+    { level: 0, label: "Amador", minWins: 0, entryCost: 35, prizeMin: 180, prizeMax: 420, sponsorMonthly: 0 }
+  ];
+  let best = ranks[0];
+  ranks.forEach(r => { if (wins >= r.minWins) best = r; });
+  return best;
+}
+
+function enterSportCompetition(sportId) {
+  const sport = getSportById(sportId);
+  if (!sport || !game) return;
+  const st = ensureSportsState();
+  if (st.compUsedThisPeriod[sportId]) { showToast("Já competiste nesta modalidade neste período."); return; }
+  const rec = st.competitions[sportId] || { wins: 0, medals: 0 };
+  const rank = getSportCompetitionRank(rec.wins);
+  if (game.player.bank < rank.entryCost) { showToast(`Inscrição custa ${money(rank.entryCost)}.`); return; }
+
+  game.player.bank -= rank.entryCost;
+  st.compUsedThisPeriod[sportId] = true;
+  addFinanceEvent(`Inscrição torneio ${sport.name} (${rank.label}): -${money(rank.entryCost)}.`);
+
+  const power = (st.stats.fitness * 0.4 + st.stats.strength * 0.3 + st.stats.endurance * 0.3);
+  const difficulty = 36 + rank.level * 13;
+  const winChance = clamp((power - difficulty + 55) / 100, 0.14, 0.86);
+  const roll = Math.random();
+
+  if (roll < winChance * 0.55) {
+    const prize = randomNumber(rank.prizeMin, rank.prizeMax);
+    rec.wins += 1;
+    rec.medals += 1;
+    st.competitions[sportId] = rec;
+    game.player.bank += prize;
+    game.player.happiness = clamp(game.player.happiness + 12);
+    if (typeof grantSocialFame === "function") grantSocialFame(3 + rank.level * 3);
+    addFinanceEvent(`🥇 Prémio 1.º lugar ${sport.name} (${rank.label}): +${money(prize)}.`);
+    addEvent(`🥇 Venceste o torneio ${rank.label} de ${sport.name} e ganhaste ${money(prize)}!`, "positive");
+    if (rank.level >= 2) {
+      addLocalNews({
+        category: "🏆 Desporto",
+        tone: "positive",
+        title: `${game.player.name} ${game.player.surname} conquista título ${rank.label} de ${sport.name}!`
+      });
+    }
+    showToast(`🥇 1.º Lugar! +${money(prize)}`);
+  } else if (roll < winChance) {
+    const prize = Math.round(randomNumber(rank.prizeMin, rank.prizeMax) * 0.45);
+    rec.medals += 1;
+    st.competitions[sportId] = rec;
+    game.player.bank += prize;
+    game.player.happiness = clamp(game.player.happiness + 6);
+    addFinanceEvent(`🥈 Pódio em ${sport.name} (${rank.label}): +${money(prize)}.`);
+    addEvent(`🥈 Subiste ao pódio no torneio ${rank.label} de ${sport.name} (+${money(prize)}).`, "positive");
+    showToast(`🥈 Pódio! +${money(prize)}`);
+  } else {
+    game.player.happiness = clamp(game.player.happiness - 2);
+    st.stats.endurance = clamp(st.stats.endurance + 2);
+    addEvent(`Ficaste fora do pódio no torneio ${rank.label} de ${sport.name}, mas ganhaste experiência.`, "neutral");
+    showToast("Sem pódio desta vez. Continua a treinar!");
+  }
+
+  saveGame();
+  renderGame();
+  openSportDetailModal(sportId);
+}
+
+function signSportSponsorContract(sportId) {
+  const sport = getSportById(sportId);
+  if (!sport || !game) return;
+  const st = ensureSportsState();
+  const rec = st.competitions[sportId] || { wins: 0, medals: 0 };
+  const rank = getSportCompetitionRank(rec.wins);
+  if (rank.sponsorMonthly <= 0) { showToast("Precisas de atingir pelo menos o escalão Regional (2 vitórias)."); return; }
+  st.sponsors[sportId] = { label: `Patrocínio ${rank.label} (${sport.name})`, monthly: rank.sponsorMonthly };
+  addEvent(`✍️ Assinaste contrato de patrocínio desportivo em ${sport.name}: +${money(rank.sponsorMonthly)}/mês!`, "positive");
+  showToast(`Patrocínio ativo: +${money(rank.sponsorMonthly)}/mês!`);
+  saveGame();
+  renderGame();
+  openSportDetailModal(sportId);
 }
 
 function subscribeToSportPlan(sportId, planId) {
@@ -5305,7 +5466,9 @@ function processSportsPeriod(stepMonths = 12) {
   const ratio = months / 12;
 
   st.sessionUsedThisPeriod = {};
+  st.compUsedThisPeriod = {};
   let totalSubCost = 0;
+  let totalSponsorIncome = 0;
   let activeCount = 0;
 
   Object.keys(st.subscriptions).forEach(sportId => {
@@ -5321,7 +5484,6 @@ function processSportsPeriod(stepMonths = 12) {
       if (sub.monthsRemaining > 0) {
         sub.monthsRemaining = Math.max(0, sub.monthsRemaining - months);
       }
-      // Manutenção passiva de saúde e forma por frequentar subscrição
       st.stats.fitness = clamp(st.stats.fitness + 2 * ratio);
       if (sub.planId === "vip_pt") {
         player.health = clamp(player.health + 2 * ratio);
@@ -5333,12 +5495,874 @@ function processSportsPeriod(stepMonths = 12) {
     }
   });
 
+  Object.values(st.sponsors || {}).forEach(sp => {
+    if (sp && sp.monthly > 0) {
+      const pay = Math.round(sp.monthly * months);
+      player.bank += pay;
+      totalSponsorIncome += pay;
+    }
+  });
+
   if (totalSubCost > 0) {
     addFinanceEvent(`Subscrições de desporto (${months}m): -${money(totalSubCost)}.`);
+  }
+  if (totalSponsorIncome > 0) {
+    addFinanceEvent(`Patrocínios desportivos (${months}m): +${money(totalSponsorIncome)}.`);
   }
   if (activeCount === 0) {
     st.stats.fitness = clamp(st.stats.fitness - Math.round(4 * ratio), 20, 100);
   }
+}
+
+/* =========================================
+   VIAGENS & FÉRIAS INTERATIVAS
+========================================= */
+
+function openVacationModal() {
+  if (!game) return;
+  const player = game.player;
+  if (player.prisonMonths > 0 || player.prisonYears > 0) {
+    showToast("Não podes viajar enquanto cumpres pena de prisão!");
+    return;
+  }
+  if (player.didLifestyleActionThisYear) {
+    showToast("Já fizeste férias neste período.");
+    return;
+  }
+  const dests = typeof VACATION_DESTINATIONS !== "undefined" ? VACATION_DESTINATIONS : [];
+  const lodgings = typeof VACATION_LODGING_TIERS !== "undefined" ? VACATION_LODGING_TIERS : [];
+  const partner = (game.family || []).find(f => f.alive && ["Esposa", "Marido", "Cônjuge", "Namorada", "Namorado"].includes(f.relation));
+  const lovers = (game.family || []).filter(f => f.alive && f.relation === "Amante");
+  const familyCount = (game.family || []).filter(f => f.alive && ["Mãe", "Pai", "Filho", "Filha", "Irmão/ã"].includes(f.relation)).length;
+
+  const companions = [
+    { id: "solo", label: "🧍 Sozinho/a", mult: 1.0, desc: "Liberdade total para descansar ao teu ritmo." }
+  ];
+  if (partner) {
+    companions.push({ id: `partner_${partner.id}`, memberId: partner.id, label: `💑 Com ${partner.name} (${partner.relation})`, mult: 1.65, desc: "Fortalece muito a relação e o romance." });
+  }
+  if (familyCount > 0) {
+    companions.push({ id: "family", label: "👨‍👩‍👧 Com Família", mult: 1.9, desc: "Cria memórias inesquecíveis com os teus familiares." });
+  }
+  lovers.forEach(lv => {
+    companions.push({ id: `lover_${lv.id}`, memberId: lv.id, isSecretLover: true, label: `🔥 Em segredo com ${lv.name} (Amante)`, mult: 1.75, desc: "Escapadela secreta apaixonante — risco de seres descoberto!" });
+  });
+
+  const state = { destId: dests[0]?.id || "algarve", lodgingId: "hotel4", compId: companions[0].id };
+  const modal = $("customModal");
+  if (!modal) return;
+
+  const renderModal = () => {
+    const d = dests.find(x => x.id === state.destId) || dests[0];
+    const l = lodgings.find(x => x.id === state.lodgingId) || lodgings[1] || lodgings[0];
+    const c = companions.find(x => x.id === state.compId) || companions[0];
+    const totalCost = Math.round((d?.baseCost || 300) * (l?.mult || 1) * (c?.mult || 1));
+
+    modal.innerHTML = `
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Agência de Viagens e Férias">
+        <h3>✈️ Agência de Viagens & Férias</h3>
+        <p class="muted" style="margin:4px 0 10px;">Escolhe destino, alojamento e companhia para a tua próxima escapadela.</p>
+
+        <h4 style="margin:6px 0;">🌍 Destino</h4>
+        <div class="country-chip-row" style="margin-bottom:8px;">
+          ${dests.map(item => `
+            <button type="button" class="country-chip${item.id === state.destId ? " active" : ""}" data-vac-dest="${item.id}">${item.icon} ${escapeHTML(item.name)}</button>
+          `).join("")}
+        </div>
+        <small class="muted" style="display:block; margin-bottom:10px;">${d.icon} <strong>${escapeHTML(d.name)} (${escapeHTML(d.country)})</strong>: ${escapeHTML(d.desc)}</small>
+
+        <h4 style="margin:8px 0 6px;">🏨 Alojamento</h4>
+        <div class="re-sub-tabs" style="margin-bottom:8px; flex-wrap:wrap;">
+          ${lodgings.map(item => `
+            <button type="button" class="re-sub-btn${item.id === state.lodgingId ? " active" : ""}" data-vac-lodg="${item.id}">${escapeHTML(item.label)}</button>
+          `).join("")}
+        </div>
+
+        <h4 style="margin:8px 0 6px;">👥 Companhia</h4>
+        <div class="button-list" style="margin-bottom:10px;">
+          ${companions.map(item => `
+            <button type="button" class="secondary-btn full-width${item.id === state.compId ? " active-choice-btn" : ""}" style="text-align:left;" data-vac-comp="${item.id}">
+              <strong>${escapeHTML(item.label)}</strong>
+              <small style="display:block; font-weight:500; color:var(--text-muted);">${escapeHTML(item.desc)}</small>
+            </button>
+          `).join("")}
+        </div>
+
+        <div class="info-row"><span>Orçamento Total</span><strong>${money(totalCost)}</strong></div>
+        <div class="modal-buttons">
+          <button type="button" class="primary-btn full-width" id="confirmVacationBtn">✈️ Reservar & Viajar (${money(totalCost)})</button>
+          <button type="button" class="secondary-btn full-width" onclick="closeCustomModal()">Fechar</button>
+        </div>
+      </div>
+    `;
+
+    modal.querySelectorAll("[data-vac-dest]").forEach(btn => { btn.onclick = () => { state.destId = btn.dataset.vacDest; renderModal(); }; });
+    modal.querySelectorAll("[data-vac-lodg]").forEach(btn => { btn.onclick = () => { state.lodgingId = btn.dataset.vacLodg; renderModal(); }; });
+    modal.querySelectorAll("[data-vac-comp]").forEach(btn => { btn.onclick = () => { state.compId = btn.dataset.vacComp; renderModal(); }; });
+    const goBtn = $("confirmVacationBtn");
+    if (goBtn) {
+      goBtn.onclick = () => takeInteractiveVacation(d, l, c, totalCost);
+    }
+  };
+
+  renderModal();
+  modal.classList.remove("hidden");
+}
+
+function takeInteractiveVacation(dest, lodging, comp, totalCost) {
+  const player = game.player;
+  if (player.bank < totalCost) { showToast(`Precisas de ${money(totalCost)}.`); return; }
+  player.bank -= totalCost;
+  player.didLifestyleActionThisYear = true;
+  player.lastVacationDest = dest.name;
+
+  const hapGain = Math.min(35, (dest.happiness || 12) + (lodging.hapBonus || 0));
+  player.happiness = clamp(player.happiness + hapGain);
+  player.health = clamp(player.health + 4);
+  if (dest.fame > 0 && typeof grantSocialFame === "function") grantSocialFame(dest.fame);
+  addFinanceEvent(`Viagem a ${dest.name} (${lodging.label}): -${money(totalCost)}.`);
+
+  if (comp.id === "family") {
+    (game.family || []).filter(f => f.alive && ["Mãe", "Pai", "Filho", "Filha", "Irmão/ã"].includes(f.relation)).forEach(f => {
+      f.relationship = clamp(f.relationship + 10);
+    });
+    addEvent(`${dest.icon} Fizeste umas férias incríveis em ${dest.name} (${lodging.label}) com a tua família!`, "positive");
+  } else if (comp.memberId) {
+    const person = findPersonById(comp.memberId);
+    if (person) {
+      person.relationship = clamp(person.relationship + 16);
+      if (typeof person.romanticInterest === "number") person.romanticInterest = clamp(person.romanticInterest + 14);
+      if (comp.isSecretLover) {
+        addEvent(`🔥 Escapadela secreta a ${dest.name} com ${person.name} (${lodging.label})!`, "positive");
+        const officialPartner = (game.family || []).find(f => f.alive && ["Esposa", "Marido", "Cônjuge", "Namorada", "Namorado"].includes(f.relation));
+        const catchRisk = lodging.id === "private_villa" ? 0.10 : 0.28;
+        if (officialPartner && Math.random() < catchRisk) {
+          officialPartner.relationship = clamp(officialPartner.relationship - 45);
+          player.happiness = clamp(player.happiness - 15);
+          addEvent(`📸 Escândalo! ${officialPartner.name} descobriu fotos tuas em ${dest.name} com ${person.name}!`, "negative");
+          addLocalNews({
+            category: "📸 Sociedade",
+            tone: "negative",
+            title: `Paparazzi apanham ${player.name} ${player.surname} em viagem romântica secreta em ${dest.name}!`
+          });
+        }
+      } else {
+        addEvent(`${dest.icon} Férias românticas em ${dest.name} com ${person.name} (${lodging.label})!`, "positive");
+      }
+    }
+  } else {
+    addEvent(`${dest.icon} Viajaste a solo para ${dest.name} (${lodging.label}) e recarregaste energias!`, "positive");
+  }
+
+  closeCustomModal();
+  saveGame();
+  renderGame();
+  showToast(`Férias em ${dest.name}! Felicidade +${hapGain}%`);
+}
+
+/* =========================================
+   REDES SOCIAIS & FAMA (INSTASTAR)
+========================================= */
+
+function initSocialMediaState() {
+  return {
+    active: false,
+    handle: "",
+    followers: 0,
+    fame: 0,
+    postsCount: 0,
+    verified: false,
+    scandalActive: false,
+    postedThisPeriod: false,
+    sponsoredThisPeriod: false,
+    recentPosts: []
+  };
+}
+
+function ensureSocialMediaState() {
+  if (!game) return initSocialMediaState();
+  if (!game.socialMedia || typeof game.socialMedia !== "object") {
+    game.socialMedia = initSocialMediaState();
+  }
+  game.socialMedia.followers = Math.max(0, Math.round(Number(game.socialMedia.followers) || 0));
+  game.socialMedia.fame = clamp(Number(game.socialMedia.fame) || 0);
+  game.socialMedia.recentPosts ??= [];
+  return game.socialMedia;
+}
+
+function grantSocialFame(amount = 2) {
+  const sm = ensureSocialMediaState();
+  sm.fame = clamp(sm.fame + amount);
+  if (sm.active) {
+    sm.followers += Math.round(amount * (45 + sm.followers * 0.012));
+    if (sm.followers >= 25000) sm.verified = true;
+  }
+}
+
+function setSocialMediaOpen(isOpen) {
+  const hub = $("activitiesHub");
+  const content = $("socialMediaSectionContent");
+  if (!hub || !content) return;
+  hideAllActivitySubpages();
+  if (isOpen) {
+    hub.classList.add("hidden");
+    content.classList.remove("hidden");
+    renderSocialMediaSection();
+  } else {
+    content.classList.add("hidden");
+    hub.classList.remove("hidden");
+  }
+}
+
+function createSocialMediaAccount() {
+  const player = game.player;
+  if (player.age < 13) { showToast("Precisas de ter pelo menos 13 anos para criar conta."); return; }
+  const sm = ensureSocialMediaState();
+  const cleanName = `${player.name}${player.surname}`.toLowerCase().replace(/[^a-z0-9]/g, "") || "starplayer";
+  sm.active = true;
+  sm.handle = `@${cleanName}_${randomNumber(10, 99)}`;
+  sm.followers = Math.max(sm.followers, randomNumber(45, 160));
+  addEvent(`📱 Criaste o teu perfil público ${sm.handle} no InstaStar!`, "positive");
+  showToast(`Conta ${sm.handle} criada!`);
+  saveGame();
+  renderGame();
+  renderSocialMediaSection();
+}
+
+function publishSocialPost(postTypeId) {
+  const sm = ensureSocialMediaState();
+  if (!sm.active) return;
+  if (sm.postedThisPeriod) { showToast("Já publicaste neste período."); return; }
+  const postType = (SOCIAL_MEDIA_POST_TYPES || []).find(p => p.id === postTypeId);
+  if (!postType) return;
+  if (postType.requiresVehicle && !(game.vehicles || []).length) { showToast("Precisas de ter um carro ou mota na garagem."); return; }
+  if (postType.requiresProperty && !(game.properties || []).length) { showToast("Precisas de ter pelo menos um imóvel próprio."); return; }
+
+  sm.postedThisPeriod = true;
+  sm.postsCount += 1;
+
+  let mult = 1 + (sm.fame / 55) + Math.min(3.5, Math.sqrt(sm.followers) / 60);
+  if (postType.id === "car_flex" && (game.vehicles || []).some(v => v.tier === "exotic")) mult *= 2.4;
+  if (postType.id === "house_tour" && (game.properties || []).some(p => p.value >= 500000)) mult *= 2.1;
+  if (postType.id === "travel" && game.player.lastVacationDest) mult *= 1.5;
+
+  const isControversy = Math.random() < postType.controversyChance;
+  const isViral = !isControversy && Math.random() < postType.viralChance;
+
+  if (isControversy) {
+    const loss = Math.round(sm.followers * (0.08 + Math.random() * 0.14));
+    sm.followers = Math.max(0, sm.followers - loss);
+    sm.fame = clamp(sm.fame - 6);
+    sm.scandalActive = true;
+    game.player.happiness = clamp(game.player.happiness - 10);
+    sm.recentPosts.unshift({ text: `⚠️ Polémica após "${postType.label}" (-${loss.toLocaleString("pt-PT")} seg.)`, age: game.player.age });
+    addEvent(`🔥 A tua publicação "${postType.label}" gerou uma onda de críticas (-${loss.toLocaleString("pt-PT")} seguidores)!`, "negative");
+    addLocalNews({ category: "📱 Redes", tone: "negative", title: `${sm.handle} enfrenta polémica viral e perda de seguidores.` });
+    showToast("Polémica nas redes!");
+  } else {
+    let gain = Math.round(randomNumber(postType.baseFollowers[0], postType.baseFollowers[1]) * mult);
+    if (isViral) gain = Math.round(gain * (3.2 + Math.random() * 3.5));
+    sm.followers += gain;
+    sm.fame = clamp(sm.fame + (isViral ? 7 : 2));
+    if (sm.followers >= 25000 && !sm.verified) {
+      sm.verified = true;
+      addEvent(`☑️ A tua conta ${sm.handle} foi verificada!`, "positive");
+    }
+    const labelTxt = isViral ? `🚀 VIRAL! "${postType.label}" (+${gain.toLocaleString("pt-PT")} seg.)` : `${postType.label} (+${gain.toLocaleString("pt-PT")} seg.)`;
+    sm.recentPosts.unshift({ text: labelTxt, age: game.player.age });
+    addEvent(`📱 ${labelTxt}`, "positive");
+    showToast(isViral ? `🚀 Viral! +${gain.toLocaleString("pt-PT")} seguidores!` : `+${gain.toLocaleString("pt-PT")} seguidores`);
+  }
+
+  sm.recentPosts = sm.recentPosts.slice(0, 8);
+  saveGame();
+  renderGame();
+  renderSocialMediaSection();
+}
+
+function acceptSocialSponsor(sponsorId) {
+  const sm = ensureSocialMediaState();
+  if (!sm.active) return;
+  if (sm.scandalActive) { showToast("Resolve a polémica ativa (pedido de desculpas) antes de fechar patrocínios."); return; }
+  if (sm.sponsoredThisPeriod) { showToast("Já fizeste uma campanha patrocinada neste período."); return; }
+  const sp = (SOCIAL_MEDIA_SPONSORS || []).find(x => x.id === sponsorId);
+  if (!sp) return;
+  if (sm.followers < sp.minFollowers) { showToast(`Precisas de ${sp.minFollowers.toLocaleString("pt-PT")} seguidores.`); return; }
+
+  sm.sponsoredThisPeriod = true;
+  game.player.bank += sp.payout;
+  sm.fame = clamp(sm.fame + sp.fameGain);
+  addFinanceEvent(`Patrocínio InstaStar (${sp.name}): +${money(sp.payout)}.`);
+  addEvent(`🤝 Campanha paga com "${sp.name}" no InstaStar: +${money(sp.payout)}!`, "positive");
+  showToast(`Recebeste ${money(sp.payout)}!`);
+  saveGame();
+  renderGame();
+  renderSocialMediaSection();
+}
+
+function apologizeForScandal() {
+  const sm = ensureSocialMediaState();
+  if (!sm.scandalActive) return;
+  sm.scandalActive = false;
+  sm.fame = clamp(sm.fame + 3);
+  addEvent(`🎙️ Publicaste um pedido de desculpas sincero em ${sm.handle}. A polémica acalmou.`, "neutral");
+  showToast("Polémica resolvida!");
+  saveGame();
+  renderGame();
+  renderSocialMediaSection();
+}
+
+function processSocialMediaPeriod(stepMonths = 12) {
+  if (!game) return;
+  const sm = ensureSocialMediaState();
+  const ratio = Math.max(1, Number(stepMonths) || 12) / 12;
+  sm.postedThisPeriod = false;
+  sm.sponsoredThisPeriod = false;
+  if (!sm.active) return;
+
+  if (sm.followers >= 5000 && !sm.scandalActive) {
+    const adRev = Math.round((sm.followers / 1000) * 14 * ratio);
+    if (adRev >= 10) {
+      game.player.bank += adRev;
+      addFinanceEvent(`Monetização InstaStar (${stepMonths}m): +${money(adRev)}.`);
+    }
+  }
+  const drift = sm.scandalActive ? -Math.round(sm.followers * 0.04 * ratio) : Math.round((sm.fame * 8 + sm.followers * 0.025) * ratio);
+  sm.followers = Math.max(0, sm.followers + drift);
+}
+
+function renderSocialMediaSection() {
+  const container = $("socialMediaContainer");
+  if (!container || !game) return;
+  const sm = ensureSocialMediaState();
+
+  if (!sm.active) {
+    container.innerHTML = `
+      <div class="panel">
+        <h3>📱 InstaStar · Redes Sociais & Fama</h3>
+        <p class="muted" style="margin: 6px 0 12px;">Cria o teu perfil público, partilha carros exóticos, casas, treinos e viagens, ganha seguidores e fecha patrocínios pagos com marcas!</p>
+        <button type="button" class="primary-btn full-width" onclick="createSocialMediaAccount()">✨ Criar Conta Pública (13+)</button>
+      </div>
+    `;
+    return;
+  }
+
+  let html = `
+    <div class="panel" style="margin-bottom: 12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">${escapeHTML(sm.handle)} ${sm.verified ? "☑️" : ""}</h3>
+        <small class="muted">${sm.postsCount} publicações</small>
+      </div>
+      <div class="info-row" style="margin-top:8px;"><span>Seguidores</span><strong>${sm.followers.toLocaleString("pt-PT")}</strong></div>
+      <div class="info-row"><span>Fama Pública</span><strong>${Math.round(sm.fame)}%</strong></div>
+      ${sm.scandalActive ? `
+        <div class="event-item negative" style="margin-top:8px;">🔥 Estás no meio de uma polémica pública! Os patrocínios estão suspensos.</div>
+        <button type="button" class="secondary-btn full-width" style="margin-top:8px;" onclick="apologizeForScandal()">🎙️ Publicar Pedido de Desculpas</button>
+      ` : ""}
+    </div>
+
+    <div class="panel" style="margin-bottom: 12px;">
+      <h3>📸 Publicar Conteúdo ${sm.postedThisPeriod ? "(Já publicaste neste período)" : ""}</h3>
+      <div class="button-list" style="margin-top:8px;">
+        ${(SOCIAL_MEDIA_POST_TYPES || []).map(pt => `
+          <button type="button" class="secondary-btn full-width" style="text-align:left;" ${sm.postedThisPeriod ? "disabled" : ""} onclick="publishSocialPost('${pt.id}')">
+            <strong>${escapeHTML(pt.label)}</strong>
+            <small style="display:block; font-weight:500; color:var(--text-muted);">${escapeHTML(pt.desc)}</small>
+          </button>
+        `).join("")}
+      </div>
+    </div>
+
+    <div class="panel" style="margin-bottom: 12px;">
+      <h3>🤝 Patrocínios & Marcas</h3>
+      <div class="button-list" style="margin-top:8px;">
+        ${(SOCIAL_MEDIA_SPONSORS || []).map(sp => {
+          const unlocked = sm.followers >= sp.minFollowers;
+          return `
+            <div class="sport-plan-card">
+              <div style="flex:1; min-width:0;">
+                <strong style="display:block; font-size:0.86rem;">${escapeHTML(sp.name)} · +${money(sp.payout)}</strong>
+                <small class="muted">Mín. ${sp.minFollowers.toLocaleString("pt-PT")} seg. · ${escapeHTML(sp.desc)}</small>
+              </div>
+              <button type="button" class="small-btn" ${!unlocked || sm.sponsoredThisPeriod || sm.scandalActive ? "disabled" : ""} onclick="acceptSocialSponsor('${sp.id}')">${unlocked ? "Aceitar" : "🔒"}</button>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    </div>
+  `;
+
+  if (sm.recentPosts.length > 0) {
+    html += `<div class="panel"><h3>🗞️ Feed Recente</h3><div class="events-list" style="margin-top:6px;">`;
+    sm.recentPosts.forEach(p => {
+      html += `<div class="event-item">${escapeHTML(p.text)}<small>Idade: ${p.age}</small></div>`;
+    });
+    html += `</div></div>`;
+  }
+
+  container.innerHTML = html;
+}
+
+/* =========================================
+   ANIMAIS DE ESTIMAÇÃO
+========================================= */
+
+function ensurePetsState() {
+  if (!game) return [];
+  if (!Array.isArray(game.pets)) game.pets = [];
+  return game.pets;
+}
+
+function setPetsOpen(isOpen) {
+  const hub = $("activitiesHub");
+  const content = $("petsSectionContent");
+  if (!hub || !content) return;
+  hideAllActivitySubpages();
+  if (isOpen) {
+    hub.classList.add("hidden");
+    content.classList.remove("hidden");
+    renderPetsSection();
+  } else {
+    content.classList.add("hidden");
+    hub.classList.remove("hidden");
+  }
+}
+
+function adoptOrBuyPet(catalogId) {
+  const tpl = (PETS_CATALOG || []).find(p => p.id === catalogId);
+  if (!tpl || !game) return;
+  const player = game.player;
+  if (player.age < 10) { showToast("Disponível a partir dos 10 anos."); return; }
+  const pets = ensurePetsState();
+  if (pets.length >= 4) { showToast("Já tens 4 animais de estimação (limite máximo)."); return; }
+  if (player.bank < tpl.price) { showToast(`Precisas de ${money(tpl.price)}.`); return; }
+
+  const defaultNames = ["Max", "Luna", "Boby", "Mia", "Thor", "Kika", "Simba", "Nala", "Rex", "Bolinhas", "Zeus", "Pipoca"];
+  player.bank -= tpl.price;
+  const petName = randomFrom(defaultNames);
+  pets.push({
+    id: createId("pet"),
+    catalogId: tpl.id,
+    name: petName,
+    species: tpl.species,
+    breed: tpl.breed,
+    icon: tpl.icon,
+    age: 0,
+    ageMonths: 0,
+    maxAge: tpl.maxAge,
+    health: 95,
+    happiness: 90,
+    monthlyCost: tpl.monthlyCost,
+    vaccinated: true,
+    interactedThisPeriod: false
+  });
+  player.happiness = clamp(player.happiness + tpl.hapBonus);
+  addFinanceEvent(`${tpl.source === "Abrigo" ? "Adoção" : "Compra"} de animal (${tpl.breed}): -${money(tpl.price)}.`);
+  addEvent(`${tpl.icon} ${tpl.source === "Abrigo" ? "Adotaste" : "Compraste"} um/a ${tpl.breed} chamado/a ${petName}!`, "positive");
+  showToast(`${petName} juntou-se à família!`);
+  saveGame();
+  renderGame();
+  renderPetsSection();
+}
+
+function interactWithPet(petId, action) {
+  const pets = ensurePetsState();
+  const pet = pets.find(p => p.id === petId);
+  if (!pet) return;
+  if (action === "vet") {
+    const cost = 65;
+    if (game.player.bank < cost) { showToast(`Consulta veterinária custa ${money(cost)}.`); return; }
+    game.player.bank -= cost;
+    pet.health = 100;
+    pet.vaccinated = true;
+    addFinanceEvent(`Veterinário (${pet.name}): -${money(cost)}.`);
+    addEvent(`🩺 Levaste ${pet.name} ao veterinário. Saúde restaurada para 100%!`, "positive");
+    showToast(`${pet.name} saudável!`);
+  } else {
+    if (pet.interactedThisPeriod) { showToast(`Já brincaste com ${pet.name} neste período.`); return; }
+    pet.interactedThisPeriod = true;
+    pet.happiness = clamp(pet.happiness + 18);
+    game.player.happiness = clamp(game.player.happiness + 5);
+    addEvent(`${pet.icon} Passeaste e brincaste com ${pet.name}!`, "positive");
+    showToast(`Felicidade +5% com ${pet.name}!`);
+  }
+  saveGame();
+  renderGame();
+  renderPetsSection();
+}
+
+function processPetsPeriod(stepMonths = 12) {
+  if (!game) return;
+  const pets = ensurePetsState();
+  if (!pets.length) return;
+  const months = Math.max(1, Number(stepMonths) || 12);
+  const ratio = months / 12;
+  let totalCost = 0;
+
+  const survivors = [];
+  pets.forEach(pet => {
+    pet.interactedThisPeriod = false;
+    pet.ageMonths = (Number(pet.ageMonths) || (pet.age || 0) * 12) + months;
+    pet.age = Math.floor(pet.ageMonths / 12);
+    totalCost += Math.round((pet.monthlyCost || 30) * months);
+    pet.happiness = clamp((pet.happiness ?? 80) - Math.round(6 * ratio), 20, 100);
+    if (pet.age >= pet.maxAge * 0.75) {
+      pet.health = clamp((pet.health ?? 80) - Math.round(randomNumber(8, 16) * ratio), 0, 100);
+    } else if (Math.random() < 0.12 * ratio) {
+      pet.health = clamp((pet.health ?? 90) - 18, 10, 100);
+      addEvent(`🩺 ${pet.name} (${pet.breed}) adoeceu e precisa de ir ao veterinário.`, "negative");
+    }
+
+    if (pet.age >= pet.maxAge || pet.health <= 0) {
+      game.player.happiness = clamp(game.player.happiness - 14);
+      addEvent(`🕯️ O teu querido ${pet.breed} ${pet.name} faleceu de velhice aos ${pet.age} anos.`, "negative");
+    } else {
+      game.player.happiness = clamp(game.player.happiness + 2 * ratio);
+      survivors.push(pet);
+    }
+  });
+
+  game.pets = survivors;
+  if (totalCost > 0) {
+    game.player.bank -= totalCost;
+    addFinanceEvent(`Alimentação e cuidados de animais (${months}m): -${money(totalCost)}.`);
+  }
+}
+
+function renderPetsSection() {
+  const container = $("petsContainer");
+  if (!container || !game) return;
+  const pets = ensurePetsState();
+
+  let html = "";
+  if (pets.length > 0) {
+    html += `<div class="panel" style="margin-bottom:12px;"><h3>🐾 Os Teus Animais (${pets.length}/4)</h3><div class="button-list" style="margin-top:8px;">`;
+    pets.forEach(pet => {
+      html += `
+        <div class="person-card" style="flex-direction:column; align-items:stretch; gap:8px;">
+          <div>
+            <strong>${pet.icon} ${escapeHTML(pet.name)} · ${escapeHTML(pet.breed)}</strong>
+            <small style="display:block;">Idade: ${pet.age} anos · Saúde: ${Math.round(pet.health)}% · Felicidade: ${Math.round(pet.happiness)}% · ${money(pet.monthlyCost)}/mês</small>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="small-btn" style="flex:1;" ${pet.interactedThisPeriod ? "disabled" : ""} onclick="interactWithPet('${pet.id}', 'play')">🎾 Passear / Brincar</button>
+            <button type="button" class="small-btn" style="flex:1;" onclick="interactWithPet('${pet.id}', 'vet')">🩺 Veterinário (65 €)</button>
+          </div>
+        </div>
+      `;
+    });
+    html += `</div></div>`;
+  }
+
+  html += `<div class="panel"><h3>🏠 Abrigo & Criadores</h3><p class="muted" style="margin:4px 0 10px;">Adota num abrigo ou escolhe uma raça. Todos têm alimentação mensal e consultas veterinárias.</p><div class="button-list">`;
+  (PETS_CATALOG || []).forEach(p => {
+    html += `
+      <div class="sport-plan-card">
+        <div style="flex:1; min-width:0;">
+          <strong style="display:block; font-size:0.88rem;">${p.icon} ${escapeHTML(p.breed)} · ${escapeHTML(p.source)}</strong>
+          <small class="muted">${escapeHTML(p.desc)} · ${money(p.monthlyCost)}/mês</small>
+        </div>
+        <button type="button" class="small-btn" onclick="adoptOrBuyPet('${p.id}')">${money(p.price)}</button>
+      </div>
+    `;
+  });
+  html += `</div></div>`;
+  container.innerHTML = html;
+}
+
+/* =========================================
+   SUBMUNDO, ADVOGADOS & PRISÃO INTERATIVA
+========================================= */
+
+function openCrimeHubModal() {
+  if (!game) return;
+  const player = game.player;
+  if (player.prisonMonths > 0 || player.prisonYears > 0) {
+    openPrisonHubModal();
+    return;
+  }
+  const modal = $("customModal");
+  if (!modal) return;
+  modal.innerHTML = `
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Submundo e Crime">
+      <h3>🕶️ Submundo & Operações de Risco</h3>
+      <p class="muted" style="margin:4px 0 10px;">Escolhe o tipo de crime. Se fores apanhado/a, vais a tribunal e podes contratar advogado ou pagar fiança.</p>
+      <div class="button-list">
+        ${(CRIMES_CATALOG || []).map(c => {
+          const locked = player.age < c.minAge;
+          return `
+            <button type="button" class="secondary-btn full-width" style="text-align:left;" ${locked || player.didLifestyleActionThisYear ? "disabled" : ""} onclick="attemptCrime('${c.id}')">
+              <strong>${escapeHTML(c.label)} · Risco ${escapeHTML(c.severity)}</strong>
+              <small style="display:block; font-weight:500; color:var(--text-muted);">Lucro: ${money(c.lootMin)}–${money(c.lootMax)} · Pena: ${c.prisonMin}–${c.prisonMax}a${locked ? ` · (${c.minAge}+)` : ""}</small>
+            </button>
+          `;
+        }).join("")}
+      </div>
+      <button type="button" class="secondary-btn full-width" style="margin-top:12px;" onclick="closeCustomModal()">Fechar</button>
+    </div>
+  `;
+  modal.classList.remove("hidden");
+}
+
+function attemptCrime(crimeId) {
+  const player = game.player;
+  const c = (CRIMES_CATALOG || []).find(x => x.id === crimeId);
+  if (!c || player.didLifestyleActionThisYear) return;
+  player.didLifestyleActionThisYear = true;
+
+  if (Math.random() < c.successChance) {
+    const loot = randomNumber(c.lootMin, c.lootMax);
+    player.bank += loot;
+    player.happiness = clamp(player.happiness + 6);
+    addFinanceEvent(`Operação ilícita (${c.label}): +${money(loot)}.`);
+    addEvent(`🕶️ ${c.label} correu sem rasto! Lucraste ${money(loot)}.`, "positive");
+    closeCustomModal();
+    saveGame();
+    renderGame();
+    showToast(`Ganhaste ${money(loot)}!`);
+  } else {
+    openTrialModal(c);
+  }
+}
+
+function openTrialModal(crime) {
+  const modal = $("customModal");
+  if (!modal) return;
+  const fine = randomNumber(crime.fineMin, crime.fineMax);
+  const years = Math.max(0, randomNumber(crime.prisonMin, crime.prisonMax));
+
+  modal.innerHTML = `
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Tribunal Criminal">
+      <h3>⚖️ Detido/a — Julgamento em Tribunal</h3>
+      <p class="muted" style="margin:6px 0 10px;">A polícia apanhou-te em flagrante por <strong>${escapeHTML(crime.label)}</strong>! Risco de <strong>${years > 0 ? `${years} ano(s) de prisão` : "multa pesada"}</strong> e coima de ${money(fine)}.</p>
+      <h4 style="margin:8px 0 6px;">👨‍⚖️ Escolhe a tua Defesa</h4>
+      <div class="button-list">
+        ${(LAWYER_TIERS || []).map(l => `
+          <button type="button" class="secondary-btn full-width" style="text-align:left;" onclick="resolveCourtTrial('${crime.id}', '${l.id}', ${fine}, ${years}, false)">
+            <strong>${escapeHTML(l.label)} ${l.cost > 0 ? `· ${money(l.cost)}` : ""}</strong>
+            <small style="display:block; font-weight:500; color:var(--text-muted);">${escapeHTML(l.desc)}</small>
+          </button>
+        `).join("")}
+        ${crime.bail > 0 ? `
+          <button type="button" class="primary-btn full-width" onclick="resolveCourtTrial('${crime.id}', 'public', ${fine}, ${years}, true)">
+            💸 Pagar Fiança Imediata (${money(crime.bail)}) — Evita Prisão
+          </button>
+        ` : ""}
+      </div>
+    </div>
+  `;
+  modal.classList.remove("hidden");
+}
+
+function resolveCourtTrial(crimeId, lawyerId, fine, rawYears, payBail) {
+  const player = game.player;
+  const crime = (CRIMES_CATALOG || []).find(x => x.id === crimeId);
+  const lawyer = (LAWYER_TIERS || []).find(l => l.id === lawyerId) || LAWYER_TIERS[0];
+  if (!crime) return;
+
+  if (payBail) {
+    if (player.bank < crime.bail) { showToast(`Sem saldo para a fiança (${money(crime.bail)}).`); return; }
+    player.bank -= crime.bail;
+    player.criminalRecord = true;
+    player.cleanYears = 0;
+    addFinanceEvent(`Fiança judicial (${crime.label}): -${money(crime.bail)}.`);
+    addEvent(`💸 Pagaste ${money(crime.bail)} de fiança e evitaste a cadeia!`, "neutral");
+    closeCustomModal();
+    saveGame();
+    renderGame();
+    showToast("Liberdade sob fiança!");
+    return;
+  }
+
+  if (lawyer.cost > 0) {
+    if (player.bank < lawyer.cost) { showToast(`Sem saldo para ${lawyer.label} (${money(lawyer.cost)}).`); return; }
+    player.bank -= lawyer.cost;
+    addFinanceEvent(`Honorários (${lawyer.label}): -${money(lawyer.cost)}.`);
+  }
+
+  if (Math.random() < lawyer.acquitBonus) {
+    addEvent(`⚖️ Absolvição! ${lawyer.label} derrubou a acusação de ${crime.label}!`, "positive");
+    closeCustomModal();
+    saveGame();
+    renderGame();
+    showToast("Absolvido/a em tribunal!");
+    return;
+  }
+
+  const finalYears = rawYears > 0 ? Math.max(1, Math.round(rawYears * (1 - lawyer.sentenceCut))) : 0;
+  player.bank -= fine;
+  player.criminalRecord = true;
+  player.cleanYears = 0;
+  addFinanceEvent(`Multa judicial: -${money(fine)}.`);
+
+  if (finalYears > 0 && player.age >= 18) {
+    player.prisonYears = finalYears;
+    player.prisonMonths = finalYears * 12;
+    player.prisonTotalMonths = finalYears * 12;
+    player.prisonBehavior = 55;
+    if (player.job && !player.retired) { player.job = ""; player.salary = 0; }
+    player.health = clamp(player.health - 6);
+    player.happiness = clamp(player.happiness - 18);
+    addEvent(`⚖️ Condenação: ${finalYears} ano(s) de prisão + multa de ${money(fine)} por ${crime.label}.`, "negative");
+    addLocalNews({ category: "🚨 Polícia", tone: "negative", title: `Tribunal condena ${player.name} ${player.surname} a ${finalYears} ano(s) de prisão.` });
+  } else {
+    player.happiness = clamp(player.happiness - 8);
+    addEvent(`⚖️ Pena suspensa + multa de ${money(fine)} por ${crime.label}.`, "negative");
+  }
+
+  closeCustomModal();
+  saveGame();
+  renderGame();
+}
+
+function openPrisonHubModal() {
+  const player = game.player;
+  const pMonths = Number(player.prisonMonths) || 0;
+  if (pMonths <= 0) { showToast("Não estás preso/a."); return; }
+  const totalM = Number(player.prisonTotalMonths) || pMonths;
+  const servedRatio = totalM > 0 ? (totalM - pMonths) / totalM : 0;
+  const behavior = clamp(Number(player.prisonBehavior ?? 55));
+  const used = Boolean(player.didPrisonActivityThisPeriod);
+  const modal = $("customModal");
+  if (!modal) return;
+
+  modal.innerHTML = `
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Vida na Prisão">
+      <h3>🔒 Estabelecimento Prisional</h3>
+      <div class="info-row"><span>Pena Restante</span><strong>${pMonths} meses</strong></div>
+      <div class="info-row"><span>Bom Comportamento</span><strong>${Math.round(behavior)}%</strong></div>
+      <p class="muted" style="margin:6px 0 10px;">Gere o teu tempo na prisão — bom comportamento permite pedir liberdade condicional após metade da pena.</p>
+      <div class="button-list">
+        <button type="button" class="secondary-btn full-width" ${used ? "disabled" : ""} onclick="doPrisonActivity('yard')">💪 Treinar no Pátio (+Saúde & Forma)</button>
+        <button type="button" class="secondary-btn full-width" ${used ? "disabled" : ""} onclick="doPrisonActivity('workshop')">🔨 Trabalhar na Oficina (+120 € & Comportamento)</button>
+        <button type="button" class="secondary-btn full-width" ${used ? "disabled" : ""} onclick="doPrisonActivity('library')">📚 Estudar na Biblioteca (+Comportamento & Felicidade)</button>
+        <button type="button" class="primary-btn full-width" ${used || servedRatio < 0.45 ? "disabled" : ""} onclick="doPrisonActivity('parole')">🕊️ Pedir Liberdade Condicional ${servedRatio < 0.45 ? "(Após 50% da pena)" : ""}</button>
+        <button type="button" class="danger-btn full-width" ${used ? "disabled" : ""} onclick="doPrisonActivity('escape')">🏃 Tentar Fuga da Prisão (Risco Extremo)</button>
+      </div>
+      <button type="button" class="secondary-btn full-width" style="margin-top:12px;" onclick="closeCustomModal()">Fechar</button>
+    </div>
+  `;
+  modal.classList.remove("hidden");
+}
+
+function doPrisonActivity(action) {
+  const player = game.player;
+  if (!(player.prisonMonths > 0) || player.didPrisonActivityThisPeriod) return;
+  player.didPrisonActivityThisPeriod = true;
+  player.prisonBehavior = clamp(Number(player.prisonBehavior ?? 55));
+
+  if (action === "yard") {
+    player.health = clamp(player.health + 6);
+    player.happiness = clamp(player.happiness + 4);
+    addEvent("💪 Treinaste no pátio da prisão e mantiveste a forma.", "positive");
+  } else if (action === "workshop") {
+    player.bank += 120;
+    player.prisonBehavior = clamp(player.prisonBehavior + 10);
+    addFinanceEvent("Trabalho prisional: +120 €.");
+    addEvent("🔨 Trabalhaste na oficina da prisão (+120 € e bom comportamento).", "positive");
+  } else if (action === "library") {
+    player.happiness = clamp(player.happiness + 6);
+    player.prisonBehavior = clamp(player.prisonBehavior + 12);
+    addEvent("📚 Passaste o período na biblioteca da prisão a ler e estudar.", "positive");
+  } else if (action === "parole") {
+    const chance = clamp((player.prisonBehavior - 35) / 80, 0.15, 0.85);
+    if (Math.random() < chance) {
+      player.prisonMonths = 0;
+      player.prisonYears = 0;
+      addEvent("🕊️ O juiz concedeu-te liberdade condicional por bom comportamento!", "positive");
+      showToast("Libertado/a em condicional!");
+    } else {
+      addEvent("⚖️ O teu pedido de liberdade condicional foi recusado.", "negative");
+      showToast("Pedido recusado.");
+    }
+  } else if (action === "escape") {
+    if (Math.random() < 0.22) {
+      player.prisonMonths = 0;
+      player.prisonYears = 0;
+      addEvent("🏃 Conseguiste fugir da prisão! Agora vives com cadastro ativo.", "positive");
+      addLocalNews({ category: "🚨 Polícia", tone: "negative", title: `Fuga cinematográfica! ${player.name} ${player.surname} escapa do estabelecimento prisional!` });
+      showToast("Fuga bem-sucedida!");
+    } else {
+      player.prisonMonths += 24;
+      player.prisonYears = Math.ceil(player.prisonMonths / 12);
+      player.prisonBehavior = clamp(player.prisonBehavior - 35);
+      addEvent("🚨 Foste apanhado/a na tentativa de fuga! +2 anos adicionados à pena.", "negative");
+      showToast("Apanhado/a! +2 anos de pena.");
+    }
+  }
+
+  closeCustomModal();
+  saveGame();
+  renderGame();
+}
+
+/* =========================================
+   TESTAMENTO & HERANÇA
+========================================= */
+
+function ensureWillState() {
+  if (!game) return { mode: "equal", favChildId: null };
+  game.will ??= { mode: "equal", favChildId: null };
+  return game.will;
+}
+
+function computeHeirInheritanceShare(childId) {
+  const livingChildren = (game.family || []).filter(f => f.alive && (f.relation === "Filho" || f.relation === "Filha"));
+  const netWealth = Math.max(0, getTotalWealth());
+  const will = ensureWillState();
+  if (will.mode === "charity") return 0;
+  if (will.mode === "single" && will.favChildId) {
+    return childId === will.favChildId ? netWealth : 0;
+  }
+  const basePool = will.mode === "spouse_half" ? Math.round(netWealth * 0.5) : netWealth;
+  return livingChildren.length > 0 ? Math.round(basePool / livingChildren.length) : basePool;
+}
+
+function openWillModal() {
+  if (!game) return;
+  const will = ensureWillState();
+  const children = (game.family || []).filter(f => f.alive && (f.relation === "Filho" || f.relation === "Filha"));
+  const modal = $("customModal");
+  if (!modal) return;
+
+  modal.innerHTML = `
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Testamento e Herança">
+      <h3>📜 Testamento & Partilha de Herança</h3>
+      <p class="muted" style="margin:4px 0 10px;">Património atual estimável: <strong>${money(Math.max(0, getTotalWealth()))}</strong>. Define como será distribuído aos teus herdeiros.</p>
+      <div class="button-list">
+        <button type="button" class="secondary-btn full-width${will.mode === "equal" ? " active-choice-btn" : ""}" style="text-align:left;" onclick="saveWillSettings('equal', null)">
+          <strong>⚖️ Dividir igualmente pelos filhos (${children.length})</strong>
+          <small style="display:block; font-weight:500; color:var(--text-muted);">Cada filho recebe uma parte justa do teu património.</small>
+        </button>
+        <button type="button" class="secondary-btn full-width${will.mode === "spouse_half" ? " active-choice-btn" : ""}" style="text-align:left;" onclick="saveWillSettings('spouse_half', null)">
+          <strong>💍 50% para o Cônjuge + 50% para os Filhos</strong>
+          <small style="display:block; font-weight:500; color:var(--text-muted);">Protege o teu cônjuge e divide o restante pelos filhos.</small>
+        </button>
+        ${children.map(c => `
+          <button type="button" class="secondary-btn full-width${will.mode === "single" && will.favChildId === c.id ? " active-choice-btn" : ""}" style="text-align:left;" onclick="saveWillSettings('single', '${c.id}')">
+            <strong>👑 Deixar 100% a ${escapeHTML(c.name)} ${escapeHTML(c.surname || game.player.surname)}</strong>
+            <small style="display:block; font-weight:500; color:var(--text-muted);">Herdeiro/a único/a de toda a fortuna familiar.</small>
+          </button>
+        `).join("")}
+        <button type="button" class="secondary-btn full-width${will.mode === "charity" ? " active-choice-btn" : ""}" style="text-align:left;" onclick="saveWillSettings('charity', null)">
+          <strong>🌍 Doar 100% para Caridade</strong>
+          <small style="display:block; font-weight:500; color:var(--text-muted);">Os filhos começam do zero mas o teu nome fica na história.</small>
+        </button>
+      </div>
+      <button type="button" class="secondary-btn full-width" style="margin-top:12px;" onclick="closeCustomModal()">Fechar</button>
+    </div>
+  `;
+  modal.classList.remove("hidden");
+}
+
+function saveWillSettings(mode, favChildId) {
+  const will = ensureWillState();
+  will.mode = mode;
+  will.favChildId = favChildId || null;
+  addEvent("📜 Atualizaste o teu testamento no notário.", "neutral");
+  showToast("Testamento atualizado!");
+  saveGame();
+  openWillModal();
 }
 
 function openHealthSpecialty(specialty, customNote = "") {
@@ -5649,9 +6673,9 @@ function continueLegacyAsChild(childId) {
   if (!heir) return;
 
   const deceased = game.player;
-  const livingChildren = game.family.filter(f => f.alive && (f.relation === "Filho" || f.relation === "Filha"));
-  const netWealth = Math.max(0, getTotalWealth());
-  const share = livingChildren.length > 0 ? Math.round(netWealth / livingChildren.length) : netWealth;
+  const share = typeof computeHeirInheritanceShare === "function"
+    ? computeHeirInheritanceShare(heir.id)
+    : Math.max(0, getTotalWealth());
 
   // Converte família sobrevivente para o ponto de vista do herdeiro
   const updatedFamily = [];
@@ -5754,8 +6778,13 @@ function continueLegacyAsChild(childId) {
     businesses: [],
     businessMarket: typeof generateBusinessMarket === "function" ? generateBusinessMarket() : [],
     vehicles: [],
+    vehicleMarket: null,
+    vehicleUi: { tab: "new_cars" },
     investments: typeof initInvestmentsState === "function" ? initInvestmentsState() : null,
     sports: typeof initSportsState === "function" ? initSportsState() : null,
+    socialMedia: typeof initSocialMediaState === "function" ? initSocialMediaState() : null,
+    pets: [],
+    will: { mode: "equal", favChildId: null },
     worldMarketEvent: null,
     generation: (game.generation || 1) + 1,
     year: game.year,
@@ -5812,17 +6841,21 @@ function triggerDeath(cause = "Causas naturais") {
   if (heirsSection && heirsList) {
     if (livingChildren.length > 0) {
       heirsSection.classList.remove("hidden");
-      const share = Math.round(Math.max(0, getTotalWealth()) / livingChildren.length);
-      heirsList.innerHTML = livingChildren.map(c => `
+      heirsList.innerHTML = livingChildren.map(c => {
+        const heirShare = typeof computeHeirInheritanceShare === "function"
+          ? computeHeirInheritanceShare(c.id)
+          : Math.round(Math.max(0, getTotalWealth()) / livingChildren.length);
+        return `
         <button type="button" class="menu-row" style="border: 1px solid var(--border-color); border-radius: 12px;" onclick="continueLegacyAsChild('${c.id}')">
           <div class="person-avatar">${renderAvatarImgHTML(c, false, c.name)}</div>
           <span class="menu-row-text">
             <strong>${escapeHTML(c.name)} ${escapeHTML(c.surname || player.surname)}</strong>
-            <small>${escapeHTML(c.relation)} · ${c.age} anos · Herança: ${money(share)}</small>
+            <small>${escapeHTML(c.relation)} · ${c.age} anos · Herança (Testamento): ${money(heirShare)}</small>
           </span>
           <span class="menu-chevron">›</span>
         </button>
-      `).join("");
+      `;
+      }).join("");
     } else {
       heirsSection.classList.add("hidden");
       heirsList.innerHTML = "";
@@ -5928,6 +6961,7 @@ function processPeriodStep(stepMonths = 12) {
   player.metPersonThisYear = false;
   player.didCasualThisYear = false;
   player.didLoverThisYear = false;
+  player.didPrisonActivityThisPeriod = false;
 
   // Prisão proporcional em meses
   let prisonMonths = Number(player.prisonMonths) || (Number(player.prisonYears) || 0) * 12;
@@ -5976,6 +7010,12 @@ function processPeriodStep(stepMonths = 12) {
   }
   if (typeof processSportsPeriod === "function") {
     processSportsPeriod(months);
+  }
+  if (typeof processSocialMediaPeriod === "function") {
+    processSocialMediaPeriod(months);
+  }
+  if (typeof processPetsPeriod === "function") {
+    processPetsPeriod(months);
   }
   if (typeof processBankAndLivingPeriod === "function") {
     processBankAndLivingPeriod(months);

@@ -41,6 +41,8 @@ function loadGame() {
     loaded.realEstateUi ??= null;
     loaded.marketListings ??= [];
     loaded.vehicles ??= [];
+    loaded.vehicleMarket ??= null;
+    loaded.vehicleUi ??= { tab: "new_cars" };
     loaded.schoolRoster ??= [];
     loaded.schoolRosterKey ??= "";
     loaded.schoolRosterYear ??= loaded.year || new Date().getFullYear();
@@ -51,6 +53,9 @@ function loadGame() {
     loaded.businessMarket ??= typeof generateBusinessMarket === "function" ? generateBusinessMarket() : [];
     loaded.investments ??= typeof initInvestmentsState === "function" ? initInvestmentsState() : null;
     loaded.sports ??= typeof initSportsState === "function" ? initSportsState() : null;
+    loaded.socialMedia ??= typeof initSocialMediaState === "function" ? initSocialMediaState() : null;
+    loaded.pets ??= [];
+    loaded.will ??= { mode: "equal", favChildId: null };
     loaded.worldMarketEvent ??= null;
     loaded.events ??= [];
     loaded.financeHistory ??= [];
@@ -79,6 +84,10 @@ function loadGame() {
     loaded.vehicles.forEach(v => {
       v.originalValue ??= v.value || 10000;
       v.ageMonths ??= 0;
+      v.km ??= 0;
+      v.condition ??= 90;
+      v.insuranceTier ??= "third_party";
+      v.ipoValidUntilYear ??= (loaded.year || new Date().getFullYear()) + 2;
       v.isClassic ??= ["supercar", "limo", "coupe", "retro_scooter", "cruiser"].includes(v.visual);
     });
     const familyById = new Map();
@@ -252,8 +261,9 @@ function renderHome() {
           : `${remM} ${remM === 1 ? "mês restante" : "meses restantes"}`;
       prisonNotice.classList.remove("hidden");
       prisonNotice.innerHTML = `
-        <div class="event-item negative" style="margin: 0;">
-          🔒 <strong>Em cumprimento de pena de prisão</strong>: ${timeText}.
+        <div class="event-item negative" style="margin: 0; display: flex; flex-direction: column; gap: 8px;">
+          <div>🔒 <strong>Em cumprimento de pena de prisão</strong>: ${timeText}.</div>
+          <button type="button" class="secondary-btn full-width" onclick="openPrisonHubModal()">🏛️ Abrir Estabelecimento Prisional</button>
         </div>
       `;
     } else {
@@ -640,10 +650,36 @@ function renderGame() {
   if (typeof renderSportsSection === "function" && !$("sportsSectionContent")?.classList.contains("hidden")) {
     renderSportsSection();
   }
+  if ($("socialMediaActivityMeta")) {
+    const sm = typeof ensureSocialMediaState === "function" ? ensureSocialMediaState() : null;
+    $("socialMediaActivityMeta").textContent = sm && sm.active
+      ? `${sm.handle} · ${sm.followers.toLocaleString("pt-PT")} seg. · Fama ${Math.round(sm.fame)}%`
+      : "InstaStar: publicações, viralidade e patrocínios";
+  }
+  if (typeof renderSocialMediaSection === "function" && !$("socialMediaSectionContent")?.classList.contains("hidden")) {
+    renderSocialMediaSection();
+  }
+  if ($("petsActivityMeta")) {
+    const pets = Array.isArray(game.pets) ? game.pets : [];
+    $("petsActivityMeta").textContent = pets.length > 0
+      ? `${pets.length} ${pets.length === 1 ? "animal ativo" : "animais ativos"} (${pets.map(p => p.name).join(", ")})`
+      : "Adotar ou comprar cães, gatos, exóticos e cavalos";
+  }
+  if (typeof renderPetsSection === "function" && !$("petsSectionContent")?.classList.contains("hidden")) {
+    renderPetsSection();
+  }
+  if ($("willStatusMeta")) {
+    const wMode = game.will?.mode || "equal";
+    const modeTxt = wMode === "favorite" ? "Herdeiro principal (80%)"
+      : wMode === "spouse" ? "Prioridade ao cônjuge (70%)"
+        : wMode === "charity" ? "Doação a caridade (100%)"
+          : "Partilha igual pelos filhos";
+    $("willStatusMeta").textContent = modeTxt;
+  }
   if ($("barActivityMeta")) $("barActivityMeta").textContent = `Socializar e conhecer pessoas · ${money(18)}`;
   if ($("clubActivityMeta")) $("clubActivityMeta").textContent = `Música, dança e novos contactos · ${money(30)}`;
   if ($("footballActivityMeta")) $("footballActivityMeta").textContent = `Torcida, convívio e amizades · ${money(25)}`;
-  if ($("vacationActivityMeta")) $("vacationActivityMeta").textContent = `Recuperar energia e bem-estar · ${money(350)}`;
+  if ($("vacationActivityMeta")) $("vacationActivityMeta").textContent = "Escolher destino, alojamento e companhia";
   if ($("lotteryActivityMeta")) $("lotteryActivityMeta").textContent = `Tentar a sorte no Euromilhões · ${money(25)}`;
 }
 
@@ -693,8 +729,8 @@ function showTab(tabId) {
   if (tabId === "patrimonyTab") resetPatrimonyHub();
   if (tabId === "peopleTab") resetPeopleHub();
   if (tabId === "activitiesTab") {
-    setMedicalCenterOpen(false);
-    if (typeof setSportsOpen === "function") setSportsOpen(false);
+    if (typeof hideAllActivitySubpages === "function") hideAllActivitySubpages();
+    $("activitiesHub")?.classList.remove("hidden");
   }
 }
 
@@ -734,6 +770,18 @@ function boot() {
   $("closeSportsBtn")?.addEventListener("click", () => {
     if (typeof setSportsOpen === "function") setSportsOpen(false);
   });
+  $("socialMediaActivityBtn")?.addEventListener("click", () => {
+    if (typeof setSocialMediaOpen === "function") setSocialMediaOpen(true);
+  });
+  $("closeSocialMediaBtn")?.addEventListener("click", () => {
+    if (typeof setSocialMediaOpen === "function") setSocialMediaOpen(false);
+  });
+  $("petsActivityBtn")?.addEventListener("click", () => {
+    if (typeof setPetsOpen === "function") setPetsOpen(true);
+  });
+  $("closePetsBtn")?.addEventListener("click", () => {
+    if (typeof setPetsOpen === "function") setPetsOpen(false);
+  });
   $("barActivityBtn")?.addEventListener("click", () => visitSocialVenue("bar"));
   $("clubActivityBtn")?.addEventListener("click", () => visitSocialVenue("club"));
   $("footballActivityBtn")?.addEventListener("click", () => visitSocialVenue("football"));
@@ -753,6 +801,9 @@ function boot() {
   $("openLocalNewsArchiveBtn")?.addEventListener("click", openLocalNewsArchiveModal);
   $("openTreeViewBtn")?.addEventListener("click", openPeopleTree);
   $("closeTreeViewBtn")?.addEventListener("click", resetPeopleHub);
+  $("openWillBtn")?.addEventListener("click", () => {
+    if (typeof openWillModal === "function") openWillModal();
+  });
 
   document.querySelectorAll("[data-career-sub]").forEach(btn => {
     btn.onclick = () => openCareerSub(btn.dataset.careerSub);

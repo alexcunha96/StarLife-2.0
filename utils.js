@@ -168,7 +168,12 @@ function getHouseSVG(typeOrProp, isLarge = false, customSrc = null) {
   return `<div class="${cls}"><img src="${escapeHTML(media.src)}" alt="${escapeHTML(type || "imóvel")}" referrerpolicy="no-referrer" loading="lazy" style="${styleAttr}"></div>`;
 }
 
-function getVehicle3DSVG(kind, visual = "toyota_yaris", color = "#3b82f6") {
+function formatKm(km) {
+  const n = Math.max(0, Math.round(Number(km) || 0));
+  return `${n.toLocaleString("pt-PT")} km`;
+}
+
+function getVehicle3DSVG(kind, visual = "toyota_yaris", color = "#3b82f6", customSrc = null) {
   const isBike = kind === "bike";
   const catalog = typeof REALISTIC_VEHICLE_MEDIA !== "undefined"
     ? (isBike ? REALISTIC_VEHICLE_MEDIA.bike : REALISTIC_VEHICLE_MEDIA.car)
@@ -176,7 +181,9 @@ function getVehicle3DSVG(kind, visual = "toyota_yaris", color = "#3b82f6") {
   const fallback = isBike
     ? { src: "src/assets/images/vehicles/bike_yamaha_aerox.jpg", filter: "none" }
     : { src: "src/assets/images/vehicles/car_toyota_yaris.jpg", filter: "none" };
-  const media = (catalog && catalog[visual]) || fallback;
+  const media = customSrc
+    ? { src: customSrc, filter: "none" }
+    : ((catalog && catalog[visual]) || fallback);
   const filterStyle = media.filter && media.filter !== "none" ? `filter: ${media.filter};` : "";
   return `<img src="${escapeHTML(media.src)}" alt="${escapeHTML(visual || kind)}" class="vehicle-3d-img" referrerpolicy="no-referrer" loading="lazy" style="${filterStyle}">`;
 }

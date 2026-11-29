@@ -252,33 +252,133 @@ const licenseRules = {
   carB:   { name: "Carta B (Carros Ligeiros)", minAge: 18, cost: 650 }
 };
 
+const VEHICLE_COLOR_LABELS = {
+  red: { name: "Vermelho", hex: "#dc2626" },
+  yellow: { name: "Amarelo", hex: "#eab308" },
+  orange: { name: "Laranja", hex: "#ea580c" },
+  green: { name: "Verde", hex: "#16a34a" },
+  blue: { name: "Azul", hex: "#2563eb" },
+  purple: { name: "Roxo", hex: "#7c3aed" }
+};
+
 const availableCars = [
-  { id: "car_toyota_yaris", name: "Yaris", brand: "Toyota", visual: "toyota_yaris", color: "#2563eb", price: 6500, annualCost: 480, reqLicense: "carB", category: "Utilitário" },
-  { id: "car_fiat_500", name: "500", brand: "Fiat", visual: "fiat_500", color: "#fb7185", price: 8200, annualCost: 520, reqLicense: "carB", category: "Citadino" },
-  { id: "car_renault_clio", name: "Clio", brand: "Renault", visual: "renault_clio", color: "#dc2626", price: 9800, annualCost: 620, reqLicense: "carB", category: "Compacto" },
-  { id: "car_vw_golf_gti", name: "Golf GTI", brand: "Volkswagen", visual: "vw_golf_gti", color: "#0f172a", price: 22500, annualCost: 920, reqLicense: "carB", category: "Desportivo" },
-  { id: "car_tesla_model3", name: "Model 3", brand: "Tesla", visual: "tesla_model3", color: "#f8fafc", price: 34000, annualCost: 700, reqLicense: "carB", category: "Elétrico" },
-  { id: "car_bmw_3series", name: "Série 3", brand: "BMW", visual: "bmw_3series", color: "#1d4ed8", price: 38000, annualCost: 1350, reqLicense: "carB", category: "Berlina" },
-  { id: "car_audi_q7", name: "Q7", brand: "Audi", visual: "audi_q7", color: "#64748b", price: 54000, annualCost: 1650, reqLicense: "carB", category: "SUV Familiar" },
-  { id: "car_mercedes_eclass", name: "Classe E", brand: "Mercedes-Benz", visual: "mercedes_eclass", color: "#cbd5e1", price: 62000, annualCost: 1850, reqLicense: "carB", category: "Executivo" },
-  { id: "car_porsche_911", name: "911 Carrera", brand: "Porsche", visual: "porsche_911", color: "#eab308", price: 118000, annualCost: 3100, reqLicense: "carB", category: "Coupé GT" },
-  { id: "car_range_rover", name: "Autobiography", brand: "Range Rover", visual: "range_rover", color: "#14532d", price: 135000, annualCost: 3600, reqLicense: "carB", category: "SUV Luxo" },
-  { id: "car_ferrari_f8", name: "F8 Tributo", brand: "Ferrari", visual: "ferrari_f8", color: "#dc2626", price: 245000, annualCost: 6500, reqLicense: "carB", category: "Supercarro" },
-  { id: "car_rolls_phantom", name: "Phantom", brand: "Rolls-Royce", visual: "rolls_phantom", color: "#1e1b4b", price: 410000, annualCost: 8900, reqLicense: "carB", category: "Luxo Presidencial" }
+  // Comuns / Citadinos / Utilitários
+  { id: "car_dacia_sandero", name: "Sandero Stepway", brand: "Dacia", visual: "dacia_sandero", color: "#c25e1a", colorName: "Laranja Cobre", extraColors: ["red", "yellow", "blue"], price: 11500, annualCost: 440, reqLicense: "carB", category: "Utilitário", tier: "common" },
+  { id: "car_toyota_yaris", name: "Yaris", brand: "Toyota", visual: "toyota_yaris", color: "#2563eb", colorName: "Azul Metálico", extraColors: ["red", "green", "orange"], price: 13800, annualCost: 480, reqLicense: "carB", category: "Utilitário", tier: "common" },
+  { id: "car_fiat_500", name: "500", brand: "Fiat", visual: "fiat_500", color: "#fb7185", colorName: "Rosa Coral", extraColors: [], price: 14500, annualCost: 500, reqLicense: "carB", category: "Citadino", tier: "common" },
+  { id: "car_renault_clio", name: "Clio", brand: "Renault", visual: "renault_clio", color: "#dc2626", colorName: "Vermelho Flamme", extraColors: ["yellow", "blue", "green"], price: 15900, annualCost: 540, reqLicense: "carB", category: "Compacto", tier: "common" },
+  { id: "car_citroen_c3", name: "C3", brand: "Citroën", visual: "citroen_c3", color: "#38bdf8", colorName: "Azul Celeste", extraColors: ["red", "green", "orange"], price: 15200, annualCost: 510, reqLicense: "carB", category: "Citadino", tier: "common" },
+  { id: "car_opel_corsa", name: "Corsa", brand: "Opel", visual: "opel_corsa", color: "#f8fafc", colorName: "Branco Pérola", extraColors: [], price: 16400, annualCost: 530, reqLicense: "carB", category: "Compacto", tier: "common" },
+  { id: "car_peugeot_208", name: "208", brand: "Peugeot", visual: "peugeot_208", color: "#eab308", colorName: "Amarelo Faro", extraColors: ["red", "blue", "green"], price: 17500, annualCost: 560, reqLicense: "carB", category: "Compacto", tier: "common" },
+  { id: "car_seat_ibiza", name: "Ibiza FR", brand: "SEAT", visual: "seat_ibiza", color: "#991b1b", colorName: "Vermelho Bordô", extraColors: ["yellow", "blue", "green"], price: 17900, annualCost: 570, reqLicense: "carB", category: "Compacto", tier: "common" },
+  { id: "car_ford_fiesta", name: "Fiesta", brand: "Ford", visual: "ford_fiesta", color: "#1d4ed8", colorName: "Azul Escuro", extraColors: ["red", "green", "orange"], price: 16900, annualCost: 550, reqLicense: "carB", category: "Compacto", tier: "common" },
+  { id: "car_hyundai_i20", name: "i20", brand: "Hyundai", visual: "hyundai_i20", color: "#475569", colorName: "Cinzento Antracite", extraColors: [], price: 17200, annualCost: 520, reqLicense: "carB", category: "Compacto", tier: "common" },
+  { id: "car_toyota_corolla", name: "Corolla Hybrid", brand: "Toyota", visual: "toyota_corolla", color: "#f1f5f9", colorName: "Branco Pérola", extraColors: [], price: 24500, annualCost: 620, reqLicense: "carB", category: "Familiar Híbrido", tier: "common" },
+  { id: "car_honda_civic", name: "Civic", brand: "Honda", visual: "honda_civic", color: "#64748b", colorName: "Cinzento Ardósia", extraColors: [], price: 25800, annualCost: 690, reqLicense: "carB", category: "Berlina", tier: "common" },
+  { id: "car_skoda_octavia", name: "Octavia Break", brand: "Škoda", visual: "skoda_octavia", color: "#15803d", colorName: "Verde Esmeralda", extraColors: ["yellow", "orange", "blue", "purple"], price: 26500, annualCost: 670, reqLicense: "carB", category: "Carrinha Familiar", tier: "common" },
+  { id: "car_nissan_qashqai", name: "Qashqai", brand: "Nissan", visual: "nissan_qashqai", color: "#cbd5e1", colorName: "Prata Metálico", extraColors: [], price: 28900, annualCost: 780, reqLicense: "carB", category: "SUV Urbano", tier: "common" },
+
+  // Gama Média / Desportivos / Elétricos / 4x4
+  { id: "car_mini_cooper", name: "Cooper S", brand: "MINI", visual: "mini_cooper", color: "#14532d", colorName: "Verde Britânico", extraColors: ["yellow", "orange", "blue", "purple"], price: 31500, annualCost: 860, reqLicense: "carB", category: "Citadino Desportivo", tier: "mid" },
+  { id: "car_mazda_mx5", name: "MX-5 Miata", brand: "Mazda", visual: "mazda_mx5", color: "#b91c1c", colorName: "Vermelho Crystal", extraColors: ["yellow", "blue", "green"], price: 33000, annualCost: 890, reqLicense: "carB", category: "Roadster Descapotável", tier: "mid" },
+  { id: "car_vw_golf_gti", name: "Golf GTI", brand: "Volkswagen", visual: "vw_golf_gti", color: "#0f172a", colorName: "Preto Profundo", extraColors: [], price: 36500, annualCost: 950, reqLicense: "carB", category: "Hot Hatch", tier: "mid" },
+  { id: "car_tesla_model3", name: "Model 3", brand: "Tesla", visual: "tesla_model3", color: "#f8fafc", colorName: "Branco Pérola", extraColors: [], price: 41000, annualCost: 720, reqLicense: "carB", category: "Elétrico", tier: "mid" },
+  { id: "car_bmw_3series", name: "Série 3", brand: "BMW", visual: "bmw_3series", color: "#1d4ed8", colorName: "Azul Portimão", extraColors: ["red", "green", "orange"], price: 44500, annualCost: 1350, reqLicense: "carB", category: "Berlina Premium", tier: "mid" },
+  { id: "car_ford_mustang", name: "Mustang GT V8", brand: "Ford", visual: "ford_mustang", color: "#0284c7", colorName: "Azul Grabber", extraColors: ["red", "green", "orange"], price: 54000, annualCost: 1750, reqLicense: "carB", category: "Muscle Car", tier: "mid" },
+  { id: "car_jeep_wrangler", name: "Wrangler Rubicon", brand: "Jeep", visual: "jeep_wrangler", color: "#4d7c0f", colorName: "Verde Tropa Mate", extraColors: [], price: 58500, annualCost: 1650, reqLicense: "carB", category: "Todo-o-Terreno 4x4", tier: "mid" },
+  { id: "car_ford_raptor", name: "Ranger Raptor", brand: "Ford", visual: "ford_raptor", color: "#1e293b", colorName: "Preto Mate", extraColors: [], price: 62000, annualCost: 1800, reqLicense: "carB", category: "Pick-up 4x4", tier: "mid" },
+  { id: "car_audi_q7", name: "Q7", brand: "Audi", visual: "audi_q7", color: "#64748b", colorName: "Cinzento Metálico", extraColors: [], price: 68000, annualCost: 1850, reqLicense: "carB", category: "SUV Familiar", tier: "mid" },
+  { id: "car_mercedes_eclass", name: "Classe E", brand: "Mercedes-Benz", visual: "mercedes_eclass", color: "#cbd5e1", colorName: "Prata Iridium", extraColors: [], price: 69500, annualCost: 1950, reqLicense: "carB", category: "Executivo", tier: "mid" },
+  { id: "car_volvo_xc90", name: "XC90 Recharge", brand: "Volvo", visual: "volvo_xc90", color: "#d6c5a3", colorName: "Dourado Champanhe", extraColors: [], price: 76000, annualCost: 1900, reqLicense: "carB", category: "SUV Luxo", tier: "mid" },
+
+  // Luxo & Alta Performance
+  { id: "car_alfa_giulia", name: "Giulia Quadrifoglio", brand: "Alfa Romeo", visual: "alfa_giulia", color: "#b91c1c", colorName: "Vermelho Competizione", extraColors: ["yellow", "blue", "green"], price: 89000, annualCost: 2650, reqLicense: "carB", category: "Berlina Desportiva", tier: "luxury" },
+  { id: "car_bmw_m4", name: "M4 Competition", brand: "BMW", visual: "bmw_m4", color: "#d9f99d", colorName: "Amarelo São Paulo", extraColors: ["red", "blue", "green"], price: 98000, annualCost: 2950, reqLicense: "carB", category: "Coupé Desportivo", tier: "luxury" },
+  { id: "car_porsche_taycan", name: "Taycan Turbo", brand: "Porsche", visual: "porsche_taycan", color: "#7dd3fc", colorName: "Azul Gelo", extraColors: ["red", "green", "orange"], price: 112000, annualCost: 2400, reqLicense: "carB", category: "Elétrico Desportivo", tier: "luxury" },
+  { id: "car_corvette_c8", name: "Corvette C8 Stingray", brand: "Chevrolet", visual: "corvette_c8", color: "#ea580c", colorName: "Laranja Torch", extraColors: ["red", "yellow", "blue"], price: 108000, annualCost: 2900, reqLicense: "carB", category: "Desportivo Motor Central", tier: "luxury" },
+  { id: "car_nissan_gtr", name: "GT-R R35 Nismo", brand: "Nissan", visual: "nissan_gtr", color: "#1d4ed8", colorName: "Azul Bayside", extraColors: ["red", "green", "orange"], price: 124000, annualCost: 3400, reqLicense: "carB", category: "Superdesportivo JDM", tier: "luxury" },
+  { id: "car_porsche_911", name: "911 Carrera S", brand: "Porsche", visual: "porsche_911", color: "#eab308", colorName: "Amarelo Racing", extraColors: ["red", "blue", "green"], price: 138000, annualCost: 3300, reqLicense: "carB", category: "Coupé GT", tier: "luxury" },
+  { id: "car_range_rover", name: "Autobiography", brand: "Range Rover", visual: "range_rover", color: "#14532d", colorName: "Verde British", extraColors: [], price: 148000, annualCost: 3800, reqLicense: "carB", category: "SUV Luxo", tier: "luxury" },
+  { id: "car_aston_vantage", name: "Vantage V8", brand: "Aston Martin", visual: "aston_vantage", color: "#047857", colorName: "Verde Racing", extraColors: ["yellow", "orange", "blue", "purple"], price: 168000, annualCost: 4200, reqLicense: "carB", category: "Grand Tourer", tier: "luxury" },
+  { id: "car_audi_r8", name: "R8 V10 Performance", brand: "Audi", visual: "audi_r8", color: "#f8fafc", colorName: "Branco Suzuka", extraColors: [], price: 185000, annualCost: 4600, reqLicense: "carB", category: "Supercarro V10", tier: "luxury" },
+  { id: "car_mercedes_g63", name: "AMG G63", brand: "Mercedes-AMG", visual: "mercedes_g63", color: "#0f172a", colorName: "Preto Obsidiana Mate", extraColors: [], price: 196000, annualCost: 4800, reqLicense: "carB", category: "SUV Blindado Luxo", tier: "luxury" },
+  { id: "car_bentley_gt", name: "Continental GT", brand: "Bentley", visual: "bentley_gt", color: "#581c2c", colorName: "Vinho Borgonha", extraColors: [], price: 235000, annualCost: 5600, reqLicense: "carB", category: "Grand Tourer Luxo", tier: "luxury" },
+
+  // Exóticos / Supercarros / Hipercarros
+  { id: "car_maserati_mc20", name: "MC20", brand: "Maserati", visual: "maserati_mc20", color: "#f8fafc", colorName: "Branco Audace", extraColors: [], price: 245000, annualCost: 6200, reqLicense: "carB", category: "Supercarro Italiano", tier: "exotic" },
+  { id: "car_lambo_urus", name: "Urus Performante", brand: "Lamborghini", visual: "lambo_urus", color: "#f97316", colorName: "Laranja Borealis", extraColors: ["red", "yellow", "blue"], price: 265000, annualCost: 6400, reqLicense: "carB", category: "Super SUV Exótico", tier: "exotic" },
+  { id: "car_ferrari_f8", name: "F8 Tributo", brand: "Ferrari", visual: "ferrari_f8", color: "#dc2626", colorName: "Vermelho Corsa", extraColors: ["yellow", "blue", "green"], price: 278000, annualCost: 6900, reqLicense: "carB", category: "Supercarro", tier: "exotic" },
+  { id: "car_lambo_huracan", name: "Huracán EVO", brand: "Lamborghini", visual: "lambo_huracan", color: "#65a30d", colorName: "Verde Mantis", extraColors: ["yellow", "orange", "blue", "purple"], price: 285000, annualCost: 7100, reqLicense: "carB", category: "Supercarro V10", tier: "exotic" },
+  { id: "car_mclaren_720s", name: "720S", brand: "McLaren", visual: "mclaren_720s", color: "#f97316", colorName: "Laranja Papaya", extraColors: ["red", "yellow", "blue"], price: 315000, annualCost: 7600, reqLicense: "carB", category: "Supercarro Britânico", tier: "exotic" },
+  { id: "car_ferrari_812", name: "812 Superfast", brand: "Ferrari", visual: "ferrari_812", color: "#eab308", colorName: "Amarelo Modena", extraColors: ["red", "blue", "green"], price: 365000, annualCost: 8500, reqLicense: "carB", category: "Supercarro V12", tier: "exotic" },
+  { id: "car_rolls_phantom", name: "Phantom", brand: "Rolls-Royce", visual: "rolls_phantom", color: "#1e1b4b", colorName: "Azul Meia-Noite", extraColors: [], price: 465000, annualCost: 9800, reqLicense: "carB", category: "Luxo Presidencial", tier: "exotic" },
+  { id: "car_ferrari_sf90", name: "SF90 Stradale", brand: "Ferrari", visual: "ferrari_sf90", color: "#dc2626", colorName: "Vermelho Corsa", extraColors: ["yellow", "blue", "green"], price: 510000, annualCost: 11200, reqLicense: "carB", category: "Hipercarro Híbrido", tier: "exotic" },
+  { id: "car_lambo_aventador", name: "Aventador SVJ", brand: "Lamborghini", visual: "lambo_aventador", color: "#facc15", colorName: "Amarelo Giallo", extraColors: ["red", "blue", "green"], price: 560000, annualCost: 12400, reqLicense: "carB", category: "Supercarro V12", tier: "exotic" },
+  { id: "car_pagani_huayra", name: "Huayra Carbon", brand: "Pagani", visual: "pagani_huayra", color: "#94a3b8", colorName: "Prata Carbono", extraColors: [], price: 1850000, annualCost: 26000, reqLicense: "carB", category: "Hipercarro Artesanal", tier: "exotic" },
+  { id: "car_koenigsegg_jesko", name: "Jesko Absolut", brand: "Koenigsegg", visual: "koenigsegg_jesko", color: "#f8fafc", colorName: "Branco Pérola & Lima", extraColors: [], price: 2850000, annualCost: 34000, reqLicense: "carB", category: "Megacarro", tier: "exotic" },
+  { id: "car_bugatti_chiron", name: "Chiron", brand: "Bugatti", visual: "bugatti_chiron", color: "#0284c7", colorName: "Azul Bugatti & Preto", extraColors: [], price: 3200000, annualCost: 38000, reqLicense: "carB", category: "Hipercarro W16", tier: "exotic" }
 ];
 
 const availableBikes = [
-  { id: "bike_yamaha_aerox", name: "Aerox 50", brand: "Yamaha", visual: "yamaha_aerox", color: "#38bdf8", cc: "50cc", price: 2100, annualCost: 200, reqLicense: "bikeAM" },
-  { id: "bike_vespa_primavera", name: "Primavera 50", brand: "Vespa", visual: "vespa_primavera", color: "#2dd4bf", cc: "50cc", price: 3200, annualCost: 230, reqLicense: "bikeAM" },
-  { id: "bike_honda_cbr125", name: "CBR 125R", brand: "Honda", visual: "honda_cbr125", color: "#dc2626", cc: "125cc", price: 3900, annualCost: 320, reqLicense: "bikeA1" },
-  { id: "bike_ktm_duke125", name: "125 Duke", brand: "KTM", visual: "ktm_duke125", color: "#f97316", cc: "125cc", price: 4600, annualCost: 360, reqLicense: "bikeA1" },
-  { id: "bike_kawasaki_ninja400", name: "Ninja 400", brand: "Kawasaki", visual: "kawasaki_ninja400", color: "#16a34a", cc: "400cc", price: 6800, annualCost: 490, reqLicense: "bikeA2" },
-  { id: "bike_yamaha_mt07", name: "MT-07", brand: "Yamaha", visual: "yamaha_mt07", color: "#1e3a8a", cc: "689cc", price: 8200, annualCost: 590, reqLicense: "bikeA2" },
-  { id: "bike_harley_iron883", name: "Iron 883", brand: "Harley-Davidson", visual: "harley_iron883", color: "#1e293b", cc: "883cc", price: 11200, annualCost: 720, reqLicense: "bikeA2" },
-  { id: "bike_ducati_monster", name: "Monster 821", brand: "Ducati", visual: "ducati_monster", color: "#b91c1c", cc: "821cc", price: 12400, annualCost: 760, reqLicense: "bikeA2" },
-  { id: "bike_bmw_r1250gs", name: "R 1250 GS", brand: "BMW", visual: "bmw_r1250gs", color: "#2563eb", cc: "1250cc", price: 18500, annualCost: 980, reqLicense: "bikeA" },
-  { id: "bike_yamaha_r1", name: "YZF-R1", brand: "Yamaha", visual: "yamaha_r1", color: "#1d4ed8", cc: "1000cc", price: 20500, annualCost: 1150, reqLicense: "bikeA" }
+  // Scooters & 50cc / 125cc Comuns
+  { id: "bike_yamaha_aerox", name: "Aerox 50", brand: "Yamaha", visual: "yamaha_aerox", color: "#38bdf8", colorName: "Azul Desportivo", extraColors: [], cc: "50cc", price: 2300, annualCost: 210, reqLicense: "bikeAM", category: "Scooter 50cc", tier: "common" },
+  { id: "bike_vespa_primavera", name: "Primavera 50", brand: "Vespa", visual: "vespa_primavera", color: "#2dd4bf", colorName: "Verde Menta", extraColors: [], cc: "50cc", price: 3400, annualCost: 240, reqLicense: "bikeAM", category: "Scooter Clássica", tier: "common" },
+  { id: "bike_piaggio_liberty", name: "Liberty 125", brand: "Piaggio", visual: "piaggio_liberty", color: "#cbd5e1", colorName: "Prata Metálico", extraColors: [], cc: "125cc", price: 3100, annualCost: 250, reqLicense: "bikeA1", category: "Scooter Urbana", tier: "common" },
+  { id: "bike_honda_pcx125", name: "PCX 125", brand: "Honda", visual: "honda_pcx125", color: "#f8fafc", colorName: "Branco Pérola", extraColors: [], cc: "125cc", price: 3550, annualCost: 270, reqLicense: "bikeA1", category: "Scooter Urbana", tier: "common" },
+  { id: "bike_yamaha_nmax125", name: "NMAX 125", brand: "Yamaha", visual: "yamaha_nmax125", color: "#1e3a8a", colorName: "Azul Mate", extraColors: [], cc: "125cc", price: 3750, annualCost: 280, reqLicense: "bikeA1", category: "Maxi-Scooter", tier: "common" },
+  { id: "bike_honda_cbr125", name: "CBR 125R", brand: "Honda", visual: "honda_cbr125", color: "#dc2626", colorName: "Vermelho Racing", extraColors: ["yellow", "blue", "green"], cc: "125cc", price: 4200, annualCost: 330, reqLicense: "bikeA1", category: "Desportiva 125cc", tier: "common" },
+  { id: "bike_ktm_duke125", name: "125 Duke", brand: "KTM", visual: "ktm_duke125", color: "#f97316", colorName: "Laranja KTM", extraColors: ["red", "yellow", "blue"], cc: "125cc", price: 4950, annualCost: 370, reqLicense: "bikeA1", category: "Naked 125cc", tier: "common" },
+
+  // Gama Média / Naked / Clássicas / Trail (A2)
+  { id: "bike_royalenfield_350", name: "Classic 350", brand: "Royal Enfield", visual: "royalenfield_350", color: "#d6c5a3", colorName: "Areia Deserto", extraColors: [], cc: "350cc", price: 5400, annualCost: 410, reqLicense: "bikeA2", category: "Clássica Retro", tier: "mid" },
+  { id: "bike_kawasaki_ninja400", name: "Ninja 400", brand: "Kawasaki", visual: "kawasaki_ninja400", color: "#16a34a", colorName: "Verde Kawasaki", extraColors: ["yellow", "orange", "blue", "purple"], cc: "400cc", price: 6950, annualCost: 490, reqLicense: "bikeA2", category: "Desportiva A2", tier: "mid" },
+  { id: "bike_kawasaki_z650", name: "Z650", brand: "Kawasaki", visual: "kawasaki_z650", color: "#65a30d", colorName: "Verde Lima", extraColors: ["yellow", "orange", "blue", "purple"], cc: "650cc", price: 7900, annualCost: 560, reqLicense: "bikeA2", category: "Naked", tier: "mid" },
+  { id: "bike_yamaha_mt07", name: "MT-07", brand: "Yamaha", visual: "yamaha_mt07", color: "#1e3a8a", colorName: "Azul Icon", extraColors: ["red", "green", "orange"], cc: "689cc", price: 8400, annualCost: 600, reqLicense: "bikeA2", category: "Hyper Naked", tier: "mid" },
+  { id: "bike_suzuki_vstrom650", name: "V-Strom 650 XT", brand: "Suzuki", visual: "suzuki_vstrom650", color: "#eab308", colorName: "Amarelo Campeão", extraColors: ["red", "blue", "green"], cc: "650cc", price: 9300, annualCost: 620, reqLicense: "bikeA2", category: "Trail Aventura", tier: "mid" },
+  { id: "bike_honda_cb650r", name: "CB650R Neo Sports", brand: "Honda", visual: "honda_cb650r", color: "#991b1b", colorName: "Vermelho Candy", extraColors: ["yellow", "blue", "green"], cc: "650cc", price: 9600, annualCost: 650, reqLicense: "bikeA2", category: "Neo Sports Café", tier: "mid" },
+  { id: "bike_harley_iron883", name: "Iron 883", brand: "Harley-Davidson", visual: "harley_iron883", color: "#1e293b", colorName: "Preto Mate", extraColors: [], cc: "883cc", price: 11800, annualCost: 750, reqLicense: "bikeA2", category: "Cruiser Custom", tier: "mid" },
+  { id: "bike_ducati_monster", name: "Monster 821", brand: "Ducati", visual: "ducati_monster", color: "#b91c1c", colorName: "Vermelho Ducati", extraColors: [], cc: "821cc", price: 12900, annualCost: 820, reqLicense: "bikeA2", category: "Naked Italiana", tier: "mid" },
+  { id: "bike_triumph_t120", name: "Bonneville T120", brand: "Triumph", visual: "triumph_t120", color: "#0f172a", colorName: "Preto & Cromado", extraColors: [], cc: "1200cc", price: 14200, annualCost: 850, reqLicense: "bikeA", category: "Clássica Britânica", tier: "luxury" },
+  { id: "bike_indian_scout", name: "Scout Bobber", brand: "Indian", visual: "indian_scout", color: "#92400e", colorName: "Bronze Mate", extraColors: [], cc: "1133cc", price: 15800, annualCost: 920, reqLicense: "bikeA", category: "Cruiser Bobber", tier: "luxury" },
+  { id: "bike_honda_africatwin", name: "Africa Twin 1100", brand: "Honda", visual: "honda_africatwin", color: "#dc2626", colorName: "Tricolor HRC", extraColors: [], cc: "1084cc", price: 16900, annualCost: 940, reqLicense: "bikeA", category: "Maxi-Trail", tier: "luxury" },
+  { id: "bike_bmw_r1250gs", name: "R 1250 GS", brand: "BMW", visual: "bmw_r1250gs", color: "#2563eb", colorName: "Azul Rallye", extraColors: [], cc: "1250cc", price: 21500, annualCost: 1120, reqLicense: "bikeA", category: "Maxi-Trail Touring", tier: "luxury" },
+  { id: "bike_suzuki_hayabusa", name: "Hayabusa 1300", brand: "Suzuki", visual: "suzuki_hayabusa", color: "#1e3a8a", colorName: "Azul Meia-Noite & Prata", extraColors: [], cc: "1340cc", price: 20800, annualCost: 1280, reqLicense: "bikeA", category: "Sport Tourer", tier: "luxury" },
+  { id: "bike_harley_fatboy", name: "Fat Boy 114", brand: "Harley-Davidson", visual: "harley_fatboy", color: "#0f172a", colorName: "Preto Brilhante & Cromado", extraColors: [], cc: "1868cc", price: 25500, annualCost: 1350, reqLicense: "bikeA", category: "Cruiser Luxo", tier: "luxury" },
+
+  // Exóticas / Superbikes / Hipermotas (Carta A)
+  { id: "bike_yamaha_r1", name: "YZF-R1", brand: "Yamaha", visual: "yamaha_r1", color: "#1d4ed8", colorName: "Azul Yamaha", extraColors: ["red", "green", "orange"], cc: "998cc", price: 22900, annualCost: 1380, reqLicense: "bikeA", category: "Superbike", tier: "exotic" },
+  { id: "bike_bmw_s1000rr", name: "S 1000 RR M", brand: "BMW", visual: "bmw_s1000rr", color: "#f8fafc", colorName: "Branco M Motorsport", extraColors: [], cc: "999cc", price: 26800, annualCost: 1580, reqLicense: "bikeA", category: "Superbike Alemã", tier: "exotic" },
+  { id: "bike_aprilia_rsv4", name: "RSV4 Factory", brand: "Aprilia", visual: "aprilia_rsv4", color: "#18181b", colorName: "Preto Mate & Vermelho", extraColors: [], cc: "1099cc", price: 27900, annualCost: 1650, reqLicense: "bikeA", category: "Superbike V4", tier: "exotic" },
+  { id: "bike_ducati_diavel", name: "Diavel V4", brand: "Ducati", visual: "ducati_diavel", color: "#18181b", colorName: "Preto Thrilling & Vermelho", extraColors: [], cc: "1158cc", price: 28900, annualCost: 1700, reqLicense: "bikeA", category: "Power Cruiser", tier: "exotic" },
+  { id: "bike_ducati_panigale", name: "Panigale V4 S", brand: "Ducati", visual: "ducati_panigale", color: "#dc2626", colorName: "Vermelho Ducati", extraColors: ["yellow", "blue", "green"], cc: "1103cc", price: 33500, annualCost: 1950, reqLicense: "bikeA", category: "Superbike Exótica", tier: "exotic" },
+  { id: "bike_mvagusta_f4", name: "F4 Claudio", brand: "MV Agusta", visual: "mvagusta_f4", color: "#dc2626", colorName: "Vermelho & Prata Italiano", extraColors: [], cc: "998cc", price: 46000, annualCost: 2450, reqLicense: "bikeA", category: "Superbike Colecionador", tier: "exotic" },
+  { id: "bike_kawasaki_h2r", name: "Ninja H2R", brand: "Kawasaki", visual: "kawasaki_h2r", color: "#0f172a", colorName: "Carbono Espelhado & Verde", extraColors: [], cc: "998cc Supercharged", price: 58000, annualCost: 3100, reqLicense: "bikeA", category: "Hipermota Compressor", tier: "exotic" }
 ];
+
+function getVehicleColorOptions(type, vehicleTpl) {
+  if (!vehicleTpl) return [];
+  const prefix = type === "bike" ? "bike_" : "car_";
+  const baseSrc = `src/assets/images/vehicles/${prefix}${vehicleTpl.visual}.jpg`;
+  const list = [
+    {
+      id: "base",
+      name: vehicleTpl.colorName || "Cor de Fábrica",
+      hex: vehicleTpl.color || "#3b82f6",
+      src: baseSrc
+    }
+  ];
+  (vehicleTpl.extraColors || []).forEach(cKey => {
+    const meta = VEHICLE_COLOR_LABELS[cKey];
+    if (!meta) return;
+    list.push({
+      id: cKey,
+      name: meta.name,
+      hex: meta.hex,
+      src: `src/assets/images/vehicles/${prefix}${vehicleTpl.visual}_${cKey}.jpg`
+    });
+  });
+  return list;
+}
 
 const universityCourses = [
   {
@@ -1422,18 +1522,54 @@ const REALISTIC_PROPERTY_MEDIA = {
 
 const REALISTIC_VEHICLE_MEDIA = {
   car: {
-    toyota_yaris:    { src: "src/assets/images/vehicles/car_toyota_yaris.jpg", filter: "none" },
-    fiat_500:        { src: "src/assets/images/vehicles/car_fiat_500.jpg", filter: "none" },
-    renault_clio:    { src: "src/assets/images/vehicles/car_renault_clio.jpg", filter: "none" },
-    vw_golf_gti:     { src: "src/assets/images/vehicles/car_vw_golf_gti.jpg", filter: "none" },
-    tesla_model3:    { src: "src/assets/images/vehicles/car_tesla_model3.jpg", filter: "none" },
-    bmw_3series:     { src: "src/assets/images/vehicles/car_bmw_3series.jpg", filter: "none" },
-    audi_q7:         { src: "src/assets/images/vehicles/car_audi_q7.jpg", filter: "none" },
-    mercedes_eclass: { src: "src/assets/images/vehicles/car_mercedes_eclass.jpg", filter: "none" },
-    porsche_911:     { src: "src/assets/images/vehicles/car_porsche_911.jpg", filter: "none" },
-    range_rover:     { src: "src/assets/images/vehicles/car_range_rover.jpg", filter: "none" },
-    ferrari_f8:      { src: "src/assets/images/vehicles/car_ferrari_f8.jpg", filter: "none" },
-    rolls_phantom:   { src: "src/assets/images/vehicles/car_rolls_phantom.jpg", filter: "none" },
+    dacia_sandero:    { src: "src/assets/images/vehicles/car_dacia_sandero.jpg", filter: "none" },
+    peugeot_208:      { src: "src/assets/images/vehicles/car_peugeot_208.jpg", filter: "none" },
+    opel_corsa:       { src: "src/assets/images/vehicles/car_opel_corsa.jpg", filter: "none" },
+    seat_ibiza:       { src: "src/assets/images/vehicles/car_seat_ibiza.jpg", filter: "none" },
+    citroen_c3:       { src: "src/assets/images/vehicles/car_citroen_c3.jpg", filter: "none" },
+    ford_fiesta:      { src: "src/assets/images/vehicles/car_ford_fiesta.jpg", filter: "none" },
+    hyundai_i20:      { src: "src/assets/images/vehicles/car_hyundai_i20.jpg", filter: "none" },
+    nissan_qashqai:   { src: "src/assets/images/vehicles/car_nissan_qashqai.jpg", filter: "none" },
+    skoda_octavia:    { src: "src/assets/images/vehicles/car_skoda_octavia.jpg", filter: "none" },
+    honda_civic:      { src: "src/assets/images/vehicles/car_honda_civic.jpg", filter: "none" },
+    toyota_corolla:   { src: "src/assets/images/vehicles/car_toyota_corolla.jpg", filter: "none" },
+    mazda_mx5:        { src: "src/assets/images/vehicles/car_mazda_mx5.jpg", filter: "none" },
+    mini_cooper:      { src: "src/assets/images/vehicles/car_mini_cooper.jpg", filter: "none" },
+    ford_mustang:     { src: "src/assets/images/vehicles/car_ford_mustang.jpg", filter: "none" },
+    jeep_wrangler:    { src: "src/assets/images/vehicles/car_jeep_wrangler.jpg", filter: "none" },
+    ford_raptor:      { src: "src/assets/images/vehicles/car_ford_raptor.jpg", filter: "none" },
+    volvo_xc90:       { src: "src/assets/images/vehicles/car_volvo_xc90.jpg", filter: "none" },
+    porsche_taycan:   { src: "src/assets/images/vehicles/car_porsche_taycan.jpg", filter: "none" },
+    bmw_m4:           { src: "src/assets/images/vehicles/car_bmw_m4.jpg", filter: "none" },
+    mercedes_g63:     { src: "src/assets/images/vehicles/car_mercedes_g63.jpg", filter: "none" },
+    audi_r8:          { src: "src/assets/images/vehicles/car_audi_r8.jpg", filter: "none" },
+    alfa_giulia:      { src: "src/assets/images/vehicles/car_alfa_giulia.jpg", filter: "none" },
+    nissan_gtr:       { src: "src/assets/images/vehicles/car_nissan_gtr.jpg", filter: "none" },
+    corvette_c8:      { src: "src/assets/images/vehicles/car_corvette_c8.jpg", filter: "none" },
+    aston_vantage:    { src: "src/assets/images/vehicles/car_aston_vantage.jpg", filter: "none" },
+    bentley_gt:       { src: "src/assets/images/vehicles/car_bentley_gt.jpg", filter: "none" },
+    maserati_mc20:    { src: "src/assets/images/vehicles/car_maserati_mc20.jpg", filter: "none" },
+    lambo_huracan:    { src: "src/assets/images/vehicles/car_lambo_huracan.jpg", filter: "none" },
+    lambo_aventador:  { src: "src/assets/images/vehicles/car_lambo_aventador.jpg", filter: "none" },
+    lambo_urus:       { src: "src/assets/images/vehicles/car_lambo_urus.jpg", filter: "none" },
+    mclaren_720s:     { src: "src/assets/images/vehicles/car_mclaren_720s.jpg", filter: "none" },
+    ferrari_sf90:     { src: "src/assets/images/vehicles/car_ferrari_sf90.jpg", filter: "none" },
+    ferrari_812:      { src: "src/assets/images/vehicles/car_ferrari_812.jpg", filter: "none" },
+    bugatti_chiron:   { src: "src/assets/images/vehicles/car_bugatti_chiron.jpg", filter: "none" },
+    pagani_huayra:    { src: "src/assets/images/vehicles/car_pagani_huayra.jpg", filter: "none" },
+    koenigsegg_jesko: { src: "src/assets/images/vehicles/car_koenigsegg_jesko.jpg", filter: "none" },
+    toyota_yaris:     { src: "src/assets/images/vehicles/car_toyota_yaris.jpg", filter: "none" },
+    fiat_500:         { src: "src/assets/images/vehicles/car_fiat_500.jpg", filter: "none" },
+    renault_clio:     { src: "src/assets/images/vehicles/car_renault_clio.jpg", filter: "none" },
+    vw_golf_gti:      { src: "src/assets/images/vehicles/car_vw_golf_gti.jpg", filter: "none" },
+    tesla_model3:     { src: "src/assets/images/vehicles/car_tesla_model3.jpg", filter: "none" },
+    bmw_3series:      { src: "src/assets/images/vehicles/car_bmw_3series.jpg", filter: "none" },
+    audi_q7:          { src: "src/assets/images/vehicles/car_audi_q7.jpg", filter: "none" },
+    mercedes_eclass:  { src: "src/assets/images/vehicles/car_mercedes_eclass.jpg", filter: "none" },
+    porsche_911:      { src: "src/assets/images/vehicles/car_porsche_911.jpg", filter: "none" },
+    range_rover:      { src: "src/assets/images/vehicles/car_range_rover.jpg", filter: "none" },
+    ferrari_f8:       { src: "src/assets/images/vehicles/car_ferrari_f8.jpg", filter: "none" },
+    rolls_phantom:    { src: "src/assets/images/vehicles/car_rolls_phantom.jpg", filter: "none" },
     // Compatibilidade com saves antigos
     hatch:        { src: "src/assets/images/vehicles/car_toyota_yaris.jpg", filter: "none" },
     compact:      { src: "src/assets/images/vehicles/car_fiat_500.jpg", filter: "none" },
@@ -1448,6 +1584,24 @@ const REALISTIC_VEHICLE_MEDIA = {
     limo:         { src: "src/assets/images/vehicles/car_rolls_phantom.jpg", filter: "none" }
   },
   bike: {
+    honda_pcx125:      { src: "src/assets/images/vehicles/bike_honda_pcx125.jpg", filter: "none" },
+    yamaha_nmax125:    { src: "src/assets/images/vehicles/bike_yamaha_nmax125.jpg", filter: "none" },
+    piaggio_liberty:   { src: "src/assets/images/vehicles/bike_piaggio_liberty.jpg", filter: "none" },
+    kawasaki_z650:     { src: "src/assets/images/vehicles/bike_kawasaki_z650.jpg", filter: "none" },
+    honda_cb650r:      { src: "src/assets/images/vehicles/bike_honda_cb650r.jpg", filter: "none" },
+    triumph_t120:      { src: "src/assets/images/vehicles/bike_triumph_t120.jpg", filter: "none" },
+    royalenfield_350:  { src: "src/assets/images/vehicles/bike_royalenfield_350.jpg", filter: "none" },
+    suzuki_vstrom650:  { src: "src/assets/images/vehicles/bike_suzuki_vstrom650.jpg", filter: "none" },
+    honda_africatwin:  { src: "src/assets/images/vehicles/bike_honda_africatwin.jpg", filter: "none" },
+    ducati_panigale:   { src: "src/assets/images/vehicles/bike_ducati_panigale.jpg", filter: "none" },
+    bmw_s1000rr:       { src: "src/assets/images/vehicles/bike_bmw_s1000rr.jpg", filter: "none" },
+    kawasaki_h2r:      { src: "src/assets/images/vehicles/bike_kawasaki_h2r.jpg", filter: "none" },
+    aprilia_rsv4:      { src: "src/assets/images/vehicles/bike_aprilia_rsv4.jpg", filter: "none" },
+    mvagusta_f4:       { src: "src/assets/images/vehicles/bike_mvagusta_f4.jpg", filter: "none" },
+    suzuki_hayabusa:   { src: "src/assets/images/vehicles/bike_suzuki_hayabusa.jpg", filter: "none" },
+    harley_fatboy:     { src: "src/assets/images/vehicles/bike_harley_fatboy.jpg", filter: "none" },
+    indian_scout:      { src: "src/assets/images/vehicles/bike_indian_scout.jpg", filter: "none" },
+    ducati_diavel:     { src: "src/assets/images/vehicles/bike_ducati_diavel.jpg", filter: "none" },
     yamaha_aerox:      { src: "src/assets/images/vehicles/bike_yamaha_aerox.jpg", filter: "none" },
     vespa_primavera:   { src: "src/assets/images/vehicles/bike_vespa_primavera.jpg", filter: "none" },
     honda_cbr125:      { src: "src/assets/images/vehicles/bike_honda_cbr125.jpg", filter: "none" },
@@ -2199,6 +2353,110 @@ const SPORTS_CATALOG = [
     ]
   }
 ];
+
+/* =========================================
+   SEGUROS AUTOMÓVEIS, COMPETIÇÕES, VIAGENS, REDES SOCIAIS, ANIMAIS, CRIME, CASAMENTOS & IMPOSTOS
+========================================= */
+
+const VEHICLE_INSURANCE_TIERS = {
+  basic: { id: "basic", label: "Seguro contra Terceiros", costMult: 1.0, breakdownCover: 0.15, desc: "Obrigatório por lei. Avarias ficam quase todas a teu cargo." },
+  full:  { id: "full", label: "Seguro Danos Próprios", costMult: 1.48, breakdownCover: 0.80, desc: "Cobre 80% de avarias graves, acidentes e assistência em viagem." }
+};
+
+const SPORTS_COMPETITION_RANKS = [
+  { level: 0, label: "Amador", minWins: 0, entryCost: 35, prizeMin: 180, prizeMax: 420, sponsorMonthly: 0 },
+  { level: 1, label: "Regional", minWins: 2, entryCost: 75, prizeMin: 600, prizeMax: 1400, sponsorMonthly: 240 },
+  { level: 2, label: "Nacional", minWins: 5, entryCost: 160, prizeMin: 2200, prizeMax: 5200, sponsorMonthly: 950 },
+  { level: 3, label: "Profissional", minWins: 9, entryCost: 320, prizeMin: 7500, prizeMax: 18000, sponsorMonthly: 3400 },
+  { level: 4, label: "Elite Mundial", minWins: 14, entryCost: 650, prizeMin: 24000, prizeMax: 65000, sponsorMonthly: 9500 }
+];
+
+const COMPETITIVE_SPORT_IDS = ["football_play", "boxing", "running", "cycling", "swimming", "crossfit"];
+
+const VACATION_DESTINATIONS = [
+  { id: "algarve", name: "Algarve", country: "Portugal", icon: "🏖️", baseCost: 260, happiness: 11, fame: 1, desc: "Praias douradas, falésias e sol todo o ano." },
+  { id: "madeira", name: "Ilha da Madeira", country: "Portugal", icon: "🌺", baseCost: 420, happiness: 14, fame: 2, desc: "Levadas, montanha e gastronomia insular." },
+  { id: "paris", name: "Paris", country: "França", icon: "🗼", baseCost: 780, happiness: 16, fame: 4, desc: "Escapadela romântica, museus e alta gastronomia." },
+  { id: "roma", name: "Roma & Costa Amalfitana", country: "Itália", icon: "🏛️", baseCost: 890, happiness: 17, fame: 4, desc: "História imperial, gelados e passeios à beira-mar." },
+  { id: "ny", name: "Nova Iorque", country: "Estados Unidos", icon: "🗽", baseCost: 1550, happiness: 19, fame: 6, desc: "Arranha-céus, Broadway, compras e vida noturna." },
+  { id: "toquio", name: "Tóquio & Quioto", country: "Japão", icon: "⛩️", baseCost: 1950, happiness: 21, fame: 7, desc: "Tradição milenar, néons e sushi de topo." },
+  { id: "dubai", name: "Dubai", country: "Emirados Árabes", icon: "🏜️", baseCost: 2400, happiness: 22, fame: 9, desc: "Luxo extremo, iates, desert safari e arranha-céus." },
+  { id: "maldivas", name: "Ilhas Maldivas", country: "Maldivas", icon: "🏝️", baseCost: 3600, happiness: 28, fame: 11, desc: "Bungalows sobre água cristalina e privacidade total." }
+];
+
+const VACATION_LODGING_TIERS = [
+  { id: "hostel", label: "Alojamento Económico", mult: 0.75, hapBonus: 0, desc: "Simples, confortável e amigo da carteira." },
+  { id: "hotel4", label: "Hotel 4★", mult: 1.0, hapBonus: 3, desc: "Pequeno-almoço incluído, piscina e localização central." },
+  { id: "resort5", label: "Resort 5★ Tudo Incluído", mult: 1.65, hapBonus: 7, desc: "Spa, gastronomia premium e mimos sem limites." },
+  { id: "private_villa", label: "Villa Privada VIP", mult: 2.6, hapBonus: 12, desc: "Mordomo, piscina infinita e discrição máxima." }
+];
+
+const SOCIAL_MEDIA_POST_TYPES = [
+  { id: "lifestyle", label: "📸 Selfie & Dia-a-Dia", desc: "Publicação leve para manter a comunidade ativa.", viralChance: 0.14, controversyChance: 0.02, baseFollowers: [18, 95] },
+  { id: "sport", label: "💪 Treino & Desporto", desc: "Mostra o teu físico e conquistas desportivas.", viralChance: 0.20, controversyChance: 0.02, baseFollowers: [35, 160] },
+  { id: "car_flex", label: "🏎️ Mostrar Viatura da Garagem", desc: "Fotografia do teu carro ou mota (exóticos explodem!).", viralChance: 0.30, controversyChance: 0.05, baseFollowers: [60, 320], requiresVehicle: true },
+  { id: "house_tour", label: "🏡 Tour pela Casa / Villa", desc: "Mostra o teu imóvel ou construção personalizada.", viralChance: 0.28, controversyChance: 0.04, baseFollowers: [70, 340], requiresProperty: true },
+  { id: "travel", label: "✈️ Fotos de Viagem", desc: "Partilha momentos das tuas últimas férias.", viralChance: 0.25, controversyChance: 0.03, baseFollowers: [55, 250] },
+  { id: "hot_take", label: "🔥 Opinião Polémica", desc: "Pode dar-te fama instantânea... ou cancelamento!", viralChance: 0.42, controversyChance: 0.34, baseFollowers: [120, 650] }
+];
+
+const SOCIAL_MEDIA_SPONSORS = [
+  { id: "local_brand", name: "Loja Local / Café", minFollowers: 1000, payout: 180, fameGain: 2, desc: "Storie promocional para público regional." },
+  { id: "fitness_supp", name: "Marca de Nutrição Desportiva", minFollowers: 8000, payout: 950, fameGain: 4, desc: "Campanha de suplementos e código de desconto." },
+  { id: "tech_gadget", name: "Marca de Tecnologia & Gadgets", minFollowers: 35000, payout: 3400, fameGain: 6, desc: "Vídeo dedicado de unboxing e review." },
+  { id: "fashion_house", name: "Casa de Moda Europeia", minFollowers: 150000, payout: 11500, fameGain: 10, desc: "Sessão fotográfica e embaixador sazonal." },
+  { id: "luxury_watch", name: "Relojoaria Suíça / Supercarros", minFollowers: 600000, payout: 38000, fameGain: 15, desc: "Campanha internacional de prestígio máximo." }
+];
+
+const PETS_CATALOG = [
+  { id: "pet_shelter_dog", species: "Cão", breed: "Rafeiro (Abrigo)", icon: "🐕", source: "Abrigo", price: 65, monthlyCost: 35, maxAge: 15, hapBonus: 7, desc: "Companheiro fiel resgatado de um abrigo local." },
+  { id: "pet_shelter_cat", species: "Gato", breed: "Europeu Comum (Abrigo)", icon: "🐈", source: "Abrigo", price: 45, monthlyCost: 24, maxAge: 17, hapBonus: 6, desc: "Independente, meigo e ideal para apartamento." },
+  { id: "pet_labrador", species: "Cão", breed: "Labrador Retriever", icon: "🦮", source: "Criador", price: 650, monthlyCost: 55, maxAge: 14, hapBonus: 9, desc: "Enérgico, sociável e perfeito para famílias." },
+  { id: "pet_frenchie", species: "Cão", breed: "Bulldog Francês", icon: "🐶", source: "Criador", price: 1150, monthlyCost: 62, maxAge: 12, hapBonus: 9, desc: "Compacto, carismático e adorado nas redes sociais." },
+  { id: "pet_gsd", species: "Cão", breed: "Pastor Alemão", icon: "🐕‍🦺", source: "Criador", price: 950, monthlyCost: 65, maxAge: 13, hapBonus: 9, desc: "Leal, protetor e muito inteligente." },
+  { id: "pet_siamese", species: "Gato", breed: "Gato Siamês", icon: "🐱", source: "Criador", price: 480, monthlyCost: 34, maxAge: 18, hapBonus: 7, desc: "Elegante, expressivo e muito ligado ao dono." },
+  { id: "pet_persian", species: "Gato", breed: "Gato Persa", icon: "🐈‍⬛", source: "Criador", price: 780, monthlyCost: 42, maxAge: 16, hapBonus: 8, desc: "Pelagem longa e temperamento calmo." },
+  { id: "pet_parrot", species: "Ave", breed: "Papagaio Cinzento", icon: "🦜", source: "Exótico", price: 890, monthlyCost: 28, maxAge: 45, hapBonus: 7, desc: "Imita vozes e acompanha-te durante décadas." },
+  { id: "pet_turtle", species: "Réptil", breed: "Tartaruga Terrestre", icon: "🐢", source: "Exótico", price: 220, monthlyCost: 14, maxAge: 60, hapBonus: 4, desc: "Baixa manutenção e longevidade impressionante." },
+  { id: "pet_horse", species: "Cavalo", breed: "Lusitano Puro-Sangue", icon: "🐎", source: "Coudelaria", price: 9500, monthlyCost: 320, maxAge: 28, hapBonus: 14, desc: "Prestígio máximo — requer picadeiro e cuidados mensais." }
+];
+
+const CRIMES_CATALOG = [
+  { id: "shoplift", label: "🛒 Furto em Loja", minAge: 15, successChance: 0.62, lootMin: 80, lootMax: 290, fineMin: 180, fineMax: 420, prisonMin: 0, prisonMax: 1, bail: 500, severity: "Leve", desc: "Baixo retorno mas risco menor de cadeia." },
+  { id: "online_scam", label: "💻 Burla Online / Phishing", minAge: 16, successChance: 0.50, lootMin: 450, lootMax: 1900, fineMin: 600, fineMax: 1800, prisonMin: 1, prisonMax: 2, bail: 2200, severity: "Média", desc: "Usa engenharia social para sacar dinheiro rápido." },
+  { id: "car_theft", label: "🚗 Roubo de Viatura", minAge: 18, successChance: 0.42, lootMin: 1600, lootMax: 6500, fineMin: 1400, fineMax: 3500, prisonMin: 1, prisonMax: 4, bail: 4500, severity: "Grave", desc: "Desmantelar ou revender viaturas no mercado negro." },
+  { id: "burglary", label: "🏠 Assalto a Moradia", minAge: 18, successChance: 0.36, lootMin: 2800, lootMax: 11000, fineMin: 2200, fineMax: 5500, prisonMin: 2, prisonMax: 5, bail: 7000, severity: "Grave", desc: "Joias e eletrónica de casas desocupadas." },
+  { id: "tax_fraud", label: "📑 Esquema de Fraude Fiscal", minAge: 21, successChance: 0.34, lootMin: 8500, lootMax: 32000, fineMin: 6500, fineMax: 18000, prisonMin: 2, prisonMax: 6, bail: 15000, severity: "Muito Grave", desc: "Faturação falsa e contas offshore arriscadas." },
+  { id: "bank_heist", label: "🏦 Assalto a Cofre Bancário", minAge: 21, successChance: 0.18, lootMin: 45000, lootMax: 190000, fineMin: 18000, fineMax: 45000, prisonMin: 6, prisonMax: 14, bail: 0, severity: "Extrema", desc: "Golpe de cinema. Sem direito a fiança se fores apanhado." }
+];
+
+const LAWYER_TIERS = [
+  { id: "public", label: "Defensor Oficioso (Grátis)", cost: 0, acquitBonus: 0.12, sentenceCut: 0.0, desc: "Nomeado pelo Estado. Defesa básica." },
+  { id: "private", label: "Advogado Penalista Privado", cost: 2500, acquitBonus: 0.38, sentenceCut: 0.35, desc: "Boa estratégia processual e redução de pena." },
+  { id: "vip", label: "Sociedade de Advogados VIP", cost: 16000, acquitBonus: 0.68, sentenceCut: 0.60, desc: "Os melhores penalistas do país para derrubar provas." }
+];
+
+const WEDDING_VENUES = [
+  { id: "civil", label: "🏛️ Registo Civil Intimista", cost: 350, happiness: 14, fame: 0, desc: "Cerimónia simples com os familiares mais próximos." },
+  { id: "quinta", label: "🌿 Quinta & Copo-d'Água", cost: 4800, happiness: 22, fame: 3, desc: "Festa tradicional com música, banquete e dezenas de convidados." },
+  { id: "luxury", label: "👑 Casamento de Luxo / Palácio", cost: 24000, happiness: 32, fame: 10, desc: "Evento memorável com cobertura social e lua-de-mel de sonho." }
+];
+
+const MARITAL_REGIMES = [
+  { id: "comunhao", label: "Comunhão de Adquiridos", divorceSplit: 0.38, trustPenalty: 0, desc: "Bens acumulados no casamento são partilhados em caso de divórcio." },
+  { id: "separacao", label: "Separação Total de Bens (Pré-nupcial)", divorceSplit: 0.06, trustPenalty: -8, desc: "Protege o teu património no divórcio, mas pode causar desconforto inicial." }
+];
+
+const COUNTRY_TAX_PROFILES = {
+  "Portugal":       { label: "IRS Progressivo (Portugal)", taxMult: 1.08, livingCostMult: 1.00, bankRate: 0.018, summary: "Impostos médios-altos · Custo de vida moderado" },
+  "Espanha":        { label: "IRPF (Espanha)", taxMult: 1.04, livingCostMult: 1.06, bankRate: 0.020, summary: "Impostos médios-altos · Boa qualidade de vida" },
+  "França":         { label: "Impôt sur le Revenu (França)", taxMult: 1.18, livingCostMult: 1.28, bankRate: 0.022, summary: "Carga fiscal elevada · Serviços públicos fortes" },
+  "Reino Unido":    { label: "Income Tax (Reino Unido)", taxMult: 1.00, livingCostMult: 1.38, bankRate: 0.028, summary: "Fiscalidade equilibrada · Custo de vida alto" },
+  "Estados Unidos": { label: "Federal Tax (EUA)", taxMult: 0.84, livingCostMult: 1.48, bankRate: 0.034, summary: "Impostos mais baixos · Juros e salários elevados" },
+  "Brasil":         { label: "IRPF (Brasil)", taxMult: 0.78, livingCostMult: 0.76, bankRate: 0.042, summary: "Custo de vida acessível · Juros bancários elevados" },
+  "Japão":          { label: "Shotokuzei (Japão)", taxMult: 0.96, livingCostMult: 1.22, bankRate: 0.010, summary: "Estabilidade económica · Juros muito baixos" }
+};
+
 
 
 

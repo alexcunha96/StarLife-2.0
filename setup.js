@@ -124,8 +124,12 @@ function startGame() {
     events: [], financeHistory: [], localNews: [],
     properties: [], landPlots: [], intlRealEstateListings: {}, landMarket: {}, realEstateUi: null,
     marketListings: [], businesses: [], businessMarket: [], vehicles: [],
+    vehicleMarket: null, vehicleUi: { tab: "new_cars" },
     investments: typeof initInvestmentsState === "function" ? initInvestmentsState() : null,
     sports: typeof initSportsState === "function" ? initSportsState() : null,
+    socialMedia: typeof initSocialMediaState === "function" ? initSocialMediaState() : null,
+    pets: [],
+    will: { mode: "equal", favChildId: null },
     worldMarketEvent: null,
     generation: 1,
     year: new Date().getFullYear(),
@@ -138,6 +142,7 @@ function startGame() {
   initializeEducation(player);
   if (typeof ensureSchoolRoster === "function") ensureSchoolRoster();
   generateYearlyMarket();
+  if (typeof ensureVehicleMarket === "function") ensureVehicleMarket();
   if (typeof generateBusinessMarket === "function") {
     game.businessMarket = generateBusinessMarket();
   }

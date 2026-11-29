@@ -2163,5 +2163,49 @@ input[type="range"] {
   border: 1px solid var(--border-color);
 }
 
+/* Seletor de Cor de Veículos & Escolhas Ativas */
+.color-swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
 
+.color-swatch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-color);
+  color: var(--text-main);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
 
+.color-swatch-btn:hover {
+  border-color: var(--accent-color);
+}
+
+.color-swatch-btn.active {
+  border-color: var(--accent-color);
+  background-color: var(--panel-bg);
+  box-shadow: 0 0 0 1.5px var(--accent-color);
+}
+
+.color-swatch-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(15, 23, 42, 0.28);
+  flex-shrink: 0;
+}
+
+.active-choice-btn {
+  border-color: var(--accent-color) !important;
+  box-shadow: 0 0 0 1.5px var(--accent-color);
+}

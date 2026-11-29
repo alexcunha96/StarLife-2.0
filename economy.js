@@ -50,6 +50,22 @@ function renderBankSection() {
     `;
   }
 
+  const taxProf = typeof getCountryTaxProfile === "function" ? getCountryTaxProfile(player.country) : null;
+  if (taxProf) {
+    const ecoTone = game.worldMarketEvent?.tone || "neutral";
+    const ecoTitle = game.worldMarketEvent?.title || "Economia global estável";
+    html += `
+      <div class="panel" style="margin-top: 12px;">
+        <h3>🏛️ Fiscalidade & Economia (${escapeHTML(player.country)})</h3>
+        <div class="info-row"><span>Regime Fiscal</span><strong>${escapeHTML(taxProf.label)}</strong></div>
+        <div class="info-row"><span>Juros de Depósito</span><strong>${(taxProf.bankRate * 100).toFixed(1)}%/ano</strong></div>
+        <div class="info-row"><span>Custo de Vida</span><strong>${Math.round(taxProf.livingCostMult * 100)}% da média</strong></div>
+        <div class="info-row"><span>Conjuntura Mundial</span><strong style="color:${ecoTone === "positive" ? "var(--success-color)" : (ecoTone === "negative" ? "var(--danger-color)" : "var(--text-main)")};">${escapeHTML(ecoTitle)}</strong></div>
+        <small class="muted" style="display:block; margin-top:6px;">${escapeHTML(taxProf.summary)} — mudar de país altera os teus impostos e juros.</small>
+      </div>
+    `;
+  }
+
   const history = game.financeHistory || [];
   html += `<div class="panel"><h3>📊 Histórico Financeiro</h3>`;
   if (history.length === 0) {
@@ -159,7 +175,176 @@ function ensureRealEstateState() {
   (game.properties || []).forEach(p => {
     p.country ??= activeCountry;
     p.city ??= game.player?.city || "Lisboa";
+    if (p.status === "rented_out" && typeof ensurePropertyTenant === "function") {
+      ensurePropertyTenant(p);
+    }
   });
+}
+
+function createTenantForProperty(prop) {
+  const sex = Math.random() < 0.5 ? "Feminino" : "Masculino";
+  const name = typeof generateName === "function" ? generateName(sex) : (sex === "Feminino" ? "Inês" : "Tiago");
+  const surname = typeof surnames !== "undefined" ? randomFrom(surnames) : "Silva";
+  const age = randomNumber(22, 58);
+  const reliable = Math.random() < 0.78;
+  const avatarCustom = typeof createNpcOnlyAvatarCustom === "function"
+    ? createNpcOnlyAvatarCustom(sex)
+    : (typeof createDefaultAvatarCustom === "function" ? createDefaultAvatarCustom(sex, randomNumber(1, 20)) : null);
+  return {
+    id: createId("tenant"),
+    name,
+    surname,
+    sex,
+    age,
+    avatarCustom,
+    reliability: reliable ? "pontual" : "instavel",
+    contractMonths: randomFrom([12, 24, 36]),
+    rentOwed: 0,
+    needsRepair: false,
+    repairCost: 0
+  };
+}
+
+function ensurePropertyTenant(prop) {
+  if (!prop || prop.status !== "rented_out") return null;
+  prop.managedByAgency = Boolean(prop.managedByAgency);
+  if (!prop.tenant && !prop.vacant) {
+    prop.tenant = createTenantForProperty(prop);
+  }
+  return prop.tenant;
+}
+
+function openPropertyTenantModal(propId) {
+  const prop = (game.properties || []).find(p => p.id === propId);
+  if (!prop) return;
+  if (prop.status !== "rented_out") {
+    showToast("Este imóvel não está em regime de arrendamento.");
+    return;
+  }
+  ensurePropertyTenant(prop);
+  const t = prop.tenant;
+  const cMeta = getCountryRealEstateMeta(prop.country || game.player.country);
+  const monthlyRent = Math.round((prop.rentalIncomeAnnual || 0) / 12);
+  const agencyFeeMonthly = Math.round(monthlyRent * 0.10);
+  const modal = $("customModal");
+  if (!modal) return;
+
+  const tenantBlock = t ? `
+    <div style="display:flex; align-items:center; gap:12px; padding:10px; border:1px solid var(--border-color); border-radius:12px; margin:10px 0;">
+      <div class="person-avatar">${typeof renderAvatarImgHTML === "function" ? renderAvatarImgHTML(t, false, t.name) : "👤"}</div>
+      <div style="flex:1; min-width:0;">
+        <strong>${escapeHTML(t.name)} ${escapeHTML(t.surname)}</strong>
+        <small style="display:block;">${t.age} anos · Perfil: <strong style="color:${t.reliability === "pontual" ? "var(--success-color)" : "var(--danger-color)"};">${t.reliability === "pontual" ? "Pontual" : "Irregular"}</strong></small>
+        <small style="display:block;">Contrato restante: ${t.contractMonths} meses</small>
+      </div>
+    </div>
+    ${t.rentOwed > 0 ? `<div class="event-item negative" style="margin:8px 0;">⚠️ Renda em atraso: <strong>${money(t.rentOwed)}</strong></div>` : ""}
+    ${t.needsRepair ? `<div class="event-item neutral" style="margin:8px 0;">🔧 Pedido de reparação pendente: <strong>${money(t.repairCost || 350)}</strong> (bloqueia parte da renda se ignorado).</div>` : ""}
+  ` : `
+    <div class="event-item neutral" style="margin:10px 0;">🏚️ Imóvel temporariamente devoluto (sem inquilino).</div>
+  `;
+
+  modal.innerHTML = `
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Gestão de Inquilino">
+      <h3>🔑 Gestão do Imóvel</h3>
+      <p class="muted" style="margin-bottom:8px;">${cMeta.flag} ${escapeHTML(prop.title)} · ${money(monthlyRent)}/mês</p>
+      ${tenantBlock}
+      <div class="info-row"><span>Agência Imobiliária (10%)</span><strong>${prop.managedByAgency ? `Ativa (-${money(agencyFeeMonthly)}/mês)` : "Gestão Própria"}</strong></div>
+      <small class="muted" style="display:block; margin-top:4px;">Com agência, rendas em atraso, arranjos e novos contratos são tratados automaticamente (ideal para imóveis no estrangeiro).</small>
+      <div class="modal-buttons">
+        ${t && t.rentOwed > 0 ? `<button type="button" class="primary-btn full-width" onclick="collectTenantOverdueRent('${prop.id}')">💸 Cobrar Renda em Atraso (${money(t.rentOwed)})</button>` : ""}
+        ${t && t.needsRepair ? `<button type="button" class="primary-btn full-width" onclick="repairPropertyIssue('${prop.id}')">🔧 Reparar Avaria (${money(t.repairCost || 350)})</button>` : ""}
+        <button type="button" class="secondary-btn full-width" onclick="togglePropertyAgency('${prop.id}')">${prop.managedByAgency ? "Cancelar Agência Imobiliária" : "🏢 Contratar Agência Imobiliária (10%)"}</button>
+        ${t ? `<button type="button" class="danger-btn full-width" onclick="evictPropertyTenant('${prop.id}')">🚪 Despejar Inquilino</button>` : `<button type="button" class="primary-btn full-width" onclick="findNewPropertyTenant('${prop.id}')">🔎 Procurar Novo Inquilino (150 €)</button>`}
+        <button type="button" class="secondary-btn full-width" onclick="closeCustomModal()">Fechar</button>
+      </div>
+    </div>
+  `;
+  modal.classList.remove("hidden");
+}
+
+function collectTenantOverdueRent(propId) {
+  const prop = (game.properties || []).find(p => p.id === propId);
+  if (!prop || !prop.tenant || !(prop.tenant.rentOwed > 0)) return;
+  const owed = prop.tenant.rentOwed;
+  if (Math.random() < 0.72) {
+    game.player.bank += owed;
+    prop.tenant.rentOwed = 0;
+    addFinanceEvent(`Cobrança de renda em atraso (${prop.title}): +${money(owed)}.`);
+    addEvent(`💸 ${prop.tenant.name} liquidou ${money(owed)} de rendas em atraso em "${prop.title}".`, "positive");
+    showToast(`Cobrado ${money(owed)}!`);
+  } else {
+    const partial = Math.round(owed * 0.45);
+    game.player.bank += partial;
+    prop.tenant.rentOwed = Math.max(0, owed - partial);
+    addFinanceEvent(`Cobrança parcial (${prop.title}): +${money(partial)}.`);
+    addEvent(`⚠️ ${prop.tenant.name} pagou apenas ${money(partial)} e continua em dívida (${money(prop.tenant.rentOwed)}). Considera o despejo.`, "negative");
+    showToast(`Pagou apenas ${money(partial)}.`);
+  }
+  saveGame();
+  renderGame();
+  openPropertyTenantModal(propId);
+}
+
+function repairPropertyIssue(propId) {
+  const prop = (game.properties || []).find(p => p.id === propId);
+  if (!prop || !prop.tenant || !prop.tenant.needsRepair) return;
+  const cost = prop.tenant.repairCost || 350;
+  if (game.player.bank < cost) { showToast(`Precisas de ${money(cost)}.`); return; }
+  game.player.bank -= cost;
+  prop.tenant.needsRepair = false;
+  prop.tenant.repairCost = 0;
+  addFinanceEvent(`Reparação em "${prop.title}": -${money(cost)}.`);
+  addEvent(`🔧 Resolvida a reparação em "${prop.title}" (${money(cost)}). O inquilino ficou satisfeito!`, "positive");
+  showToast("Reparação concluída!");
+  saveGame();
+  renderGame();
+  openPropertyTenantModal(propId);
+}
+
+function togglePropertyAgency(propId) {
+  const prop = (game.properties || []).find(p => p.id === propId);
+  if (!prop) return;
+  prop.managedByAgency = !prop.managedByAgency;
+  addEvent(
+    prop.managedByAgency
+      ? `🏢 Contrataste uma agência imobiliária (10%) para gerir "${prop.title}".`
+      : `Passaste a gerir pessoalmente "${prop.title}".`,
+    "neutral"
+  );
+  showToast(prop.managedByAgency ? "Agência contratada!" : "Agência cancelada.");
+  saveGame();
+  renderGame();
+  openPropertyTenantModal(propId);
+}
+
+function evictPropertyTenant(propId) {
+  const prop = (game.properties || []).find(p => p.id === propId);
+  if (!prop || !prop.tenant) return;
+  const name = `${prop.tenant.name} ${prop.tenant.surname}`;
+  prop.tenant = null;
+  prop.vacant = true;
+  addEvent(`🚪 Despejaste ${name} de "${prop.title}". O imóvel está agora devoluto até encontrares novo inquilino.`, "neutral");
+  showToast("Inquilino despejado.");
+  saveGame();
+  renderGame();
+  openPropertyTenantModal(propId);
+}
+
+function findNewPropertyTenant(propId) {
+  const prop = (game.properties || []).find(p => p.id === propId);
+  if (!prop) return;
+  const fee = 150;
+  if (game.player.bank < fee) { showToast(`Precisas de ${money(fee)} para anunciar o imóvel.`); return; }
+  game.player.bank -= fee;
+  prop.tenant = createTenantForProperty(prop);
+  prop.vacant = false;
+  addFinanceEvent(`Anúncio & contrato de arrendamento (${prop.title}): -${money(fee)}.`);
+  addEvent(`🔑 Novo inquilino assinou contrato em "${prop.title}": ${prop.tenant.name} ${prop.tenant.surname} (${prop.tenant.contractMonths}m).`, "positive");
+  showToast("Novo inquilino encontrado!");
+  saveGame();
+  renderGame();
+  openPropertyTenantModal(propId);
 }
 
 function generateYearlyMarket() {
@@ -188,6 +373,9 @@ function generateYearlyMarket() {
   game.intlRealEstateListings = {};
   game.landMarket = {};
   ensureRealEstateState();
+  if (typeof generateVehicleMarket === "function") {
+    generateVehicleMarket();
+  }
 }
 
 function openPropertyModal(listingId) {
@@ -415,9 +603,60 @@ function processHousingPeriod(stepMonths = 12) {
       totalMortgageInterest += interestPart;
     }
     if (p.status === "rented_out") {
-      const rentEarned = Math.round((p.rentalIncomeAnnual || 0) * ratio);
-      player.bank += rentEarned;
-      totalRentIncome += rentEarned;
+      if (p.vacant && p.managedByAgency) {
+        p.tenant = createTenantForProperty(p);
+        p.vacant = false;
+      }
+      if (!p.vacant) {
+        ensurePropertyTenant(p);
+        const t = p.tenant;
+        const grossRent = Math.round((p.rentalIncomeAnnual || 0) * ratio);
+        const agencyCut = p.managedByAgency ? Math.round(grossRent * 0.10) : 0;
+
+        // Gestão de inquilinos reais: atrasos, reparações e fim de contrato
+        let collected = grossRent - agencyCut;
+        if (t) {
+          t.contractMonths = Math.max(0, (Number(t.contractMonths) || 12) - months);
+          if (!p.managedByAgency) {
+            const lateChance = t.reliability === "instavel" ? 0.30 * ratio : 0.06 * ratio;
+            if (Math.random() < lateChance) {
+              const delayed = Math.round(grossRent * 0.45);
+              t.rentOwed = (t.rentOwed || 0) + delayed;
+              collected = Math.max(0, collected - delayed);
+              addEvent(`⚠️ ${t.name} ${t.surname} atrasou ${money(delayed)} na renda de "${p.title}". Vai a Portefólio para cobrar!`, "negative");
+            }
+            if (!t.needsRepair && Math.random() < 0.16 * ratio) {
+              t.needsRepair = true;
+              t.repairCost = Math.round(Math.max(220, p.value * 0.0045));
+              addEvent(`🔧 ${t.name} pediu uma reparação (${money(t.repairCost)}) em "${p.title}".`, "neutral");
+            } else if (t.needsRepair) {
+              collected = Math.round(collected * 0.72);
+            }
+          } else {
+            // Agência trata de pequenas avarias automaticamente com pequeno custo
+            if (Math.random() < 0.10 * ratio) {
+              const autoRep = Math.round(Math.max(150, p.value * 0.0025));
+              collected = Math.max(0, collected - autoRep);
+            }
+            t.needsRepair = false;
+            t.rentOwed = 0;
+          }
+
+          if (t.contractMonths <= 0) {
+            if (p.managedByAgency || Math.random() < 0.65) {
+              t.contractMonths = randomFrom([12, 24]);
+            } else {
+              p.tenant = null;
+              p.vacant = true;
+              addEvent(`📄 Terminou o contrato de ${t.name} em "${p.title}". Precisas de procurar novo inquilino.`, "neutral");
+            }
+          }
+        }
+        if (collected > 0) {
+          player.bank += collected;
+          totalRentIncome += collected;
+        }
+      }
     } else if (p.status === "primary") {
       player.happiness = clamp(player.happiness + 3 * ratio);
     }
@@ -434,7 +673,7 @@ function processHousingPeriod(stepMonths = 12) {
     addFinanceEvent(`Crédito habitação (${months}m): -${money(totalMortgageCash)} (capital ${money(totalMortgagePrincipal)} + juros ${money(totalMortgageInterest)}).`);
   }
   if (totalRentIncome > 0) {
-    addFinanceEvent(`Rendas recebidas de imóveis (${months}m): +${money(totalRentIncome)}.`);
+    addFinanceEvent(`Rendas líquidas recebidas (${months}m): +${money(totalRentIncome)}.`);
   }
 }
 
@@ -583,7 +822,7 @@ function renderMyAssets() {
   ensureRealEstateState();
 
   let html = `<div class="panel"><h3>🏡 Os Teus Imóveis & Bens</h3>`;
-  if (game.properties.length === 0 && (game.landPlots || []).length === 0 && game.vehicles.length === 0) {
+  if (game.properties.length === 0 && (game.landPlots || []).length === 0 && game.vehicles.length === 0 && (game.pets || []).length === 0) {
     html += `<p class="muted">Ainda não tens imóveis, terrenos nem veículos comprados. Visita o Mercado ou Investimentos!</p>`;
   }
 
@@ -591,9 +830,12 @@ function renderMyAssets() {
     const pCountry = p.country || game.player.country;
     const cMeta = getCountryRealEstateMeta(pCountry);
     const isForeign = pCountry !== game.player.country;
+    const tenantAlert = p.status === "rented_out" && (p.vacant || p.tenant?.rentOwed > 0 || p.tenant?.needsRepair);
     const statusLbl = p.status === "primary"
       ? "🏠 Moradia Principal"
-      : `💰 A Arrendar (+${money(p.rentalIncomeAnnual)}/ano)`;
+      : (p.vacant
+        ? "🏚️ Devoluto (sem inquilino)"
+        : `💰 A Arrendar (+${money(p.rentalIncomeAnnual)}/ano${p.managedByAgency ? " · Agência" : ""})`);
     html += `
       <div class="person-card" style="flex-direction: column; align-items: flex-start; margin-bottom: 8px;">
         <div style="display:flex; align-items:center; gap:10px; width:100%;">
@@ -601,11 +843,13 @@ function renderMyAssets() {
           <div style="flex:1; min-width:0;">
             <strong>${escapeHTML(p.title)}</strong>
             <small style="display:block;">${cMeta.flag} ${escapeHTML(p.address)}</small>
-            <small style="color: var(--success-color);">${statusLbl}${isForeign ? " · Estrangeiro" : ""}</small>
+            <small style="color: ${tenantAlert ? "var(--danger-color)" : "var(--success-color)"};">${statusLbl}${isForeign ? " · Estrangeiro" : ""}</small>
+            ${p.status === "rented_out" && p.tenant ? `<small style="display:block;">Inquilino: ${escapeHTML(p.tenant.name)} ${escapeHTML(p.tenant.surname)}${p.tenant.rentOwed > 0 ? ` · Dívida ${money(p.tenant.rentOwed)}` : ""}${p.tenant.needsRepair ? " · 🔧 Avaria" : ""}</small>` : ""}
             ${p.mortgageRemaining > 0 ? `<small style="display:block; color: var(--danger-color);">Crédito em dívida: ${money(p.mortgageRemaining)}</small>` : ""}
           </div>
         </div>
-        <div style="display: flex; gap: 6px; width: 100%; margin-top: 6px;">
+        <div style="display: flex; gap: 6px; width: 100%; margin-top: 6px; flex-wrap: wrap;">
+          ${p.status === "rented_out" ? `<button class="small-btn" style="flex: 1;" onclick="openPropertyTenantModal('${p.id}')">🔑 Inquilino</button>` : ""}
           <button class="small-btn" style="flex: 1;" onclick="togglePropertyStatus('${p.id}')">${p.status === "primary" ? "Arrendar" : "Morar Aqui"}</button>
           <button class="small-btn danger-btn" style="flex: 1;" onclick="sellProperty('${p.id}')">Vender (${money(p.value)})</button>
         </div>
@@ -638,19 +882,40 @@ function renderMyAssets() {
   }
 
   if (game.vehicles.length > 0) {
-    html += `<h4 style="margin-top: 15px;">Veículos na Garagem</h4><div class="button-list" style="margin-top: 8px;">`;
+    html += `<h4 style="margin-top: 15px;">🚘 Garagem & Oficina (${game.vehicles.length})</h4><div class="button-list" style="margin-top: 8px;">`;
     game.vehicles.forEach(v => {
-      const svg = getVehicle3DSVG(v.type || "car", v.visual || (v.type === "bike" ? "yamaha_aerox" : "toyota_yaris"), v.color || "#3b82f6");
+      const svg = getVehicle3DSVG(v.type || "car", v.visual || (v.type === "bike" ? "yamaha_aerox" : "toyota_yaris"), v.color || "#3b82f6", v.imageSrc || null);
       const ageYears = Math.floor((v.ageMonths || 0) / 12);
       const isClassic = v.isClassic && ageYears >= 18;
+      const cond = Math.round(v.condition ?? 100);
+      const kmText = typeof formatKm === "function" ? formatKm(v.km || 0) : `${v.km || 0} km`;
+      const insLbl = v.insuranceTier === "full" ? "Danos Próprios" : "Terceiros";
+      const alertTxt = v.inspectionDue ? " · ⚠️ IPO em falta" : (cond < 60 ? " · 🔧 Precisa revisão" : "");
       html += `
-        <div class="vehicle-row">
+        <div class="vehicle-row" style="cursor:pointer;" onclick="openVehicleGarageModal('${v.id}')">
           <div class="vehicle-thumb">${svg}</div>
           <div class="vehicle-row-info">
             <strong>${escapeHTML(v.name)} ${isClassic ? "🏆" : ""}</strong>
-            <small>Valor atual: ${money(v.value)} · Idade: ${ageYears}a · Manut.: ${money(v.annualCost)}/ano</small>
+            <small><span class="color-swatch-dot" style="background:${escapeHTML(v.color || "#3b82f6")};"></span>${escapeHTML(v.colorName || "Cor padrão")} · ${kmText} · Estado ${cond}%</small>
+            <small style="color:${alertTxt ? "var(--danger-color)" : "var(--text-muted)"};">${money(v.value)} · ${ageYears}a · ${insLbl}${alertTxt}</small>
           </div>
-          <button class="small-btn danger-btn" onclick="sellVehicle('${v.id}')">Vender</button>
+          <button type="button" class="small-btn" onclick="event.stopPropagation(); openVehicleGarageModal('${v.id}')">🔧 Gerir</button>
+        </div>
+      `;
+    });
+    html += `</div>`;
+  }
+
+  if ((game.pets || []).length > 0) {
+    html += `<h4 style="margin-top: 15px;">🐾 Animais de Estimação (${game.pets.length})</h4><div class="button-list" style="margin-top: 8px;">`;
+    game.pets.forEach(pet => {
+      html += `
+        <div class="person-card" style="justify-content:space-between;">
+          <div>
+            <strong>${pet.icon} ${escapeHTML(pet.name)} (${escapeHTML(pet.breed)})</strong>
+            <small style="display:block;">${pet.age} anos · Saúde ${Math.round(pet.health)}% · ${money(pet.monthlyCost)}/mês</small>
+          </div>
+          <button type="button" class="small-btn" onclick="showTab('activitiesTab'); if (typeof setPetsOpen === 'function') setPetsOpen(true);">Cuidar</button>
         </div>
       `;
     });
@@ -686,23 +951,328 @@ function takeLicense(licenseKey) {
   renderGame();
 }
 
-function openVehiclePreviewModal(type, idx) {
-  const list = type === "bike" ? availableBikes : availableCars;
-  const v = list[idx];
-  if (!v) return;
-  const hasLic = Boolean(game.player.licenses[v.reqLicense]);
-  const licName = licenseRules[v.reqLicense]?.name || v.reqLicense;
+function pickRandomVehicleListings(type, isUsed) {
+  const pool = type === "bike" ? availableBikes : availableCars;
+  const commons = pool.filter(v => v.tier === "common").sort(() => Math.random() - 0.5);
+  const mids = pool.filter(v => v.tier === "mid").sort(() => Math.random() - 0.5);
+  const luxuries = pool.filter(v => v.tier === "luxury").sort(() => Math.random() - 0.5);
+  const exotics = pool.filter(v => v.tier === "exotic").sort(() => Math.random() - 0.5);
+
+  const selected = type === "bike"
+    ? [...commons.slice(0, 3), ...mids.slice(0, 3), ...luxuries.slice(0, 2), ...exotics.slice(0, 2)]
+    : [...commons.slice(0, 4), ...mids.slice(0, 4), ...luxuries.slice(0, 3), ...exotics.slice(0, 3)];
+
+  return selected.sort((a, b) => a.price - b.price).map(tpl => {
+    const colorOpts = typeof getVehicleColorOptions === "function"
+      ? getVehicleColorOptions(type, tpl)
+      : [{ id: "base", name: tpl.colorName || "Cor de Fábrica", hex: tpl.color || "#3b82f6", src: null }];
+    const chosenColor = randomFrom(colorOpts);
+
+    let km = 0;
+    let ageYears = 0;
+    let condition = 100;
+    let price = tpl.price;
+    if (isUsed) {
+      ageYears = tpl.tier === "exotic" ? randomNumber(1, 7) : randomNumber(2, 13);
+      const kmPerYear = tpl.tier === "exotic" ? randomNumber(2500, 6500) : (type === "bike" ? randomNumber(2200, 6500) : randomNumber(9500, 21000));
+      km = Math.round((ageYears * kmPerYear) / 100) * 100;
+      condition = clamp(randomNumber(52, 95) - Math.floor(ageYears * 1.4), 38, 96);
+      const depMult = Math.max(0.28, 1 - ageYears * (tpl.tier === "exotic" ? 0.045 : 0.068) - (100 - condition) * 0.0025);
+      price = Math.max(type === "bike" ? 650 : 1800, Math.round((tpl.price * depMult) / 100) * 100);
+    }
+
+    return {
+      listingId: createId("vmkt"),
+      templateId: tpl.id,
+      type,
+      isUsed,
+      brand: tpl.brand,
+      name: tpl.name,
+      visual: tpl.visual,
+      cc: tpl.cc || "",
+      category: tpl.category || (type === "bike" ? "Motociclo" : "Automóvel"),
+      tier: tpl.tier || "common",
+      reqLicense: tpl.reqLicense,
+      annualCost: tpl.annualCost,
+      price,
+      basePrice: tpl.price,
+      km,
+      ageYears,
+      condition,
+      colorId: chosenColor.id,
+      colorName: chosenColor.name,
+      colorHex: chosenColor.hex,
+      imageSrc: chosenColor.src
+    };
+  });
+}
+
+function generateVehicleMarket() {
+  if (!game) return;
+  game.vehicleMarket = {
+    newCars: pickRandomVehicleListings("car", false),
+    usedCars: pickRandomVehicleListings("car", true),
+    newBikes: pickRandomVehicleListings("bike", false),
+    usedBikes: pickRandomVehicleListings("bike", true)
+  };
+}
+
+function ensureVehicleMarket() {
+  if (!game) return;
+  game.vehicleUi ??= { tab: "new_cars" };
+  if (!game.vehicleMarket || !Array.isArray(game.vehicleMarket.newCars) || game.vehicleMarket.newCars.length === 0) {
+    generateVehicleMarket();
+  }
+}
+
+function setVehicleMarketTab(tabKey) {
+  ensureVehicleMarket();
+  game.vehicleUi.tab = tabKey;
+  renderVehiclesSection();
+}
+
+function refreshVehicleMarket() {
+  generateVehicleMarket();
+  showToast("Stands atualizados com novos modelos, cores e quilometragens!");
+  saveGame();
+  renderVehiclesSection();
+}
+
+function findVehicleListingById(listingId) {
+  ensureVehicleMarket();
+  const m = game.vehicleMarket;
+  return [...(m.newCars || []), ...(m.usedCars || []), ...(m.newBikes || []), ...(m.usedBikes || [])]
+    .find(x => x.listingId === listingId) || null;
+}
+
+function openVehiclePreviewModal(listingIdOrType, legacyIdx) {
+  let listing = findVehicleListingById(listingIdOrType);
+  if (!listing && (listingIdOrType === "car" || listingIdOrType === "bike")) {
+    const list = listingIdOrType === "bike" ? availableBikes : availableCars;
+    const tpl = list[legacyIdx];
+    if (!tpl) return;
+    const opts = getVehicleColorOptions(listingIdOrType, tpl);
+    listing = {
+      listingId: createId("vmkt_leg"),
+      templateId: tpl.id,
+      type: listingIdOrType,
+      isUsed: false,
+      brand: tpl.brand,
+      name: tpl.name,
+      visual: tpl.visual,
+      cc: tpl.cc || "",
+      category: tpl.category,
+      tier: tpl.tier,
+      reqLicense: tpl.reqLicense,
+      annualCost: tpl.annualCost,
+      price: tpl.price,
+      basePrice: tpl.price,
+      km: 0,
+      ageYears: 0,
+      condition: 100,
+      colorId: opts[0].id,
+      colorName: opts[0].name,
+      colorHex: opts[0].hex,
+      imageSrc: opts[0].src
+    };
+  }
+  if (!listing) return;
+
+  const tplList = listing.type === "bike" ? availableBikes : availableCars;
+  const tpl = tplList.find(x => x.id === listing.templateId);
+  const colorOpts = (!listing.isUsed && tpl && typeof getVehicleColorOptions === "function")
+    ? getVehicleColorOptions(listing.type, tpl)
+    : [{ id: listing.colorId, name: listing.colorName, hex: listing.colorHex, src: listing.imageSrc }];
+
+  const state = {
+    colorOpt: colorOpts.find(c => c.id === listing.colorId) || colorOpts[0],
+    insuranceTier: "basic"
+  };
+
+  const hasLic = Boolean(game.player.licenses[listing.reqLicense]);
+  const licName = licenseRules[listing.reqLicense]?.name || listing.reqLicense;
   const modal = $("customModal");
+  if (!modal) return;
+
+  const renderModal = () => {
+    const ins = VEHICLE_INSURANCE_TIERS[state.insuranceTier] || VEHICLE_INSURANCE_TIERS.basic;
+    const annualWithIns = Math.round(listing.annualCost * ins.costMult);
+    modal.innerHTML = `
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="${escapeHTML(listing.brand)} ${escapeHTML(listing.name)}">
+        <div class="vehicle-preview-stage">${getVehicle3DSVG(listing.type, listing.visual, state.colorOpt.hex, state.colorOpt.src)}</div>
+        <h3 style="margin-top: 12px;">${escapeHTML(listing.brand)} ${escapeHTML(listing.name)}${listing.cc ? ` · ${escapeHTML(listing.cc)}` : ""}</h3>
+        <p class="muted" style="margin-bottom: 10px;">${escapeHTML(listing.category)} · ${listing.isUsed ? `Usado (${listing.ageYears} anos)` : "Novo de Stand (0 km)"}</p>
+        <div class="info-row"><span>Preço</span><strong>${money(listing.price)}</strong></div>
+        <div class="info-row"><span>Quilometragem</span><strong>${formatKm(listing.km)}</strong></div>
+        <div class="info-row"><span>Estado Mecânico</span><strong>${listing.condition}%</strong></div>
+        <div class="info-row"><span>Cor Exterior</span><strong><span class="color-swatch-dot" style="background:${escapeHTML(state.colorOpt.hex)};"></span>${escapeHTML(state.colorOpt.name)}</strong></div>
+        <div class="info-row"><span>Manutenção & Seguro</span><strong>${money(annualWithIns)}/ano</strong></div>
+        <div class="info-row"><span>Carta Necessária</span><strong style="color:${hasLic ? "var(--success-color)" : "var(--danger-color)"};">${escapeHTML(licName)}</strong></div>
+
+        ${colorOpts.length > 1 ? `
+          <div style="margin-top:10px;">
+            <small class="muted" style="display:block; margin-bottom:6px;">Escolher cor oficial de fábrica (imagem atualiza):</small>
+            <div class="color-swatch-row">
+              ${colorOpts.map(co => `
+                <button type="button" class="color-swatch-btn${co.id === state.colorOpt.id ? " active" : ""}" data-color-pick="${escapeHTML(co.id)}">
+                  <span class="color-swatch-dot" style="background:${escapeHTML(co.hex)};"></span>${escapeHTML(co.name)}
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        ` : ""}
+
+        <div style="margin-top:10px;">
+          <small class="muted" style="display:block; margin-bottom:6px;">Modalidade de Seguro:</small>
+          <div class="re-sub-tabs" style="margin-bottom:4px;">
+            <button type="button" class="re-sub-btn${state.insuranceTier === "basic" ? " active" : ""}" data-ins-pick="basic">🛡️ Terceiros</button>
+            <button type="button" class="re-sub-btn${state.insuranceTier === "full" ? " active" : ""}" data-ins-pick="full">🛡️ Danos Próprios</button>
+          </div>
+          <small class="muted">${escapeHTML(ins.desc)}</small>
+        </div>
+
+        <div class="modal-buttons">
+          <button type="button" class="primary-btn full-width" id="confirmBuyVehicleBtn">${hasLic ? `Comprar (${money(listing.price)})` : "🔒 Precisas de Carta"}</button>
+          <button type="button" class="secondary-btn full-width" onclick="closeCustomModal()">Fechar</button>
+        </div>
+      </div>
+    `;
+
+    modal.querySelectorAll("[data-color-pick]").forEach(btn => {
+      btn.onclick = () => {
+        const found = colorOpts.find(c => c.id === btn.dataset.colorPick);
+        if (found) { state.colorOpt = found; renderModal(); }
+      };
+    });
+    modal.querySelectorAll("[data-ins-pick]").forEach(btn => {
+      btn.onclick = () => { state.insuranceTier = btn.dataset.insPick; renderModal(); };
+    });
+    const buyBtn = $("confirmBuyVehicleBtn");
+    if (buyBtn) {
+      buyBtn.onclick = () => {
+        closeCustomModal();
+        buyVehicleFromListing(listing.listingId, state.colorOpt.id, state.insuranceTier);
+      };
+    }
+  };
+
+  renderModal();
+  modal.classList.remove("hidden");
+}
+
+function buyVehicleFromListing(listingId, chosenColorId = null, insuranceTier = "basic") {
+  const player = game.player;
+  const listing = findVehicleListingById(listingId);
+  if (!listing) return;
+  if (!player.licenses[listing.reqLicense]) {
+    showToast(`Precisas da ${licenseRules[listing.reqLicense]?.name || "carta adequada"}!`);
+    return;
+  }
+  if (player.bank < listing.price) {
+    showToast("Sem saldo suficiente na conta.");
+    return;
+  }
+
+  const tplList = listing.type === "bike" ? availableBikes : availableCars;
+  const tpl = tplList.find(x => x.id === listing.templateId);
+  const colorOpts = tpl && typeof getVehicleColorOptions === "function" ? getVehicleColorOptions(listing.type, tpl) : [];
+  const pickedColor = (!listing.isUsed && chosenColorId)
+    ? (colorOpts.find(c => c.id === chosenColorId) || null)
+    : null;
+
+  const finalColorName = pickedColor ? pickedColor.name : listing.colorName;
+  const finalColorHex = pickedColor ? pickedColor.hex : listing.colorHex;
+  const finalImageSrc = pickedColor ? pickedColor.src : listing.imageSrc;
+
+  player.bank -= listing.price;
+  const classicTiers = ["exotic", "luxury"];
+  game.vehicles.push({
+    id: createId("veh"),
+    templateId: listing.templateId,
+    name: `${listing.brand} ${listing.name}`,
+    brand: listing.brand,
+    model: listing.name,
+    type: listing.type,
+    tier: listing.tier || "common",
+    visual: listing.visual,
+    color: finalColorHex,
+    colorName: finalColorName,
+    imageSrc: finalImageSrc,
+    km: listing.km || 0,
+    condition: listing.condition || 100,
+    insuranceTier: insuranceTier || "basic",
+    inspectionDue: false,
+    monthsSinceInspection: 0,
+    value: listing.price,
+    originalValue: listing.basePrice || listing.price,
+    ageMonths: (listing.ageYears || 0) * 12,
+    isClassic: classicTiers.includes(listing.tier) || ["vespa_primavera", "harley_iron883", "triumph_t120"].includes(listing.visual),
+    annualCost: listing.annualCost
+  });
+
+  // Remove anúncio comprado do mercado usado (novos continuam em stock ou renovam)
+  if (listing.isUsed && game.vehicleMarket) {
+    const key = listing.type === "bike" ? "usedBikes" : "usedCars";
+    game.vehicleMarket[key] = (game.vehicleMarket[key] || []).filter(x => x.listingId !== listing.listingId);
+  }
+
+  addFinanceEvent(`Compra de ${listing.isUsed ? "viatura usada" : "viatura nova"} (${listing.brand} ${listing.name} · ${finalColorName}): -${money(listing.price)}.`);
+  addEvent(`Compraste ${listing.brand} ${listing.name} (${finalColorName} · ${formatKm(listing.km)})! 🚘🏍️`, "positive");
+  showToast(`Compraste ${listing.brand} ${listing.name}!`);
+  saveGame();
+  renderGame();
+}
+
+function buyVehicle(type, idx) {
+  ensureVehicleMarket();
+  const list = type === "bike" ? game.vehicleMarket.newBikes : game.vehicleMarket.newCars;
+  const item = list && list[idx];
+  if (item) buyVehicleFromListing(item.listingId);
+}
+
+function openVehicleGarageModal(vehId) {
+  const v = (game.vehicles || []).find(x => x.id === vehId);
+  if (!v) return;
+  const tplList = v.type === "bike" ? availableBikes : availableCars;
+  const tpl = tplList.find(x => x.id === v.templateId || x.visual === v.visual);
+  const colorOpts = tpl && typeof getVehicleColorOptions === "function" ? getVehicleColorOptions(v.type || "car", tpl) : [];
+  const cond = Math.round(v.condition ?? 100);
+  const ins = VEHICLE_INSURANCE_TIERS[v.insuranceTier || "basic"] || VEHICLE_INSURANCE_TIERS.basic;
+  const serviceCost = cond < 100 ? Math.max(120, Math.round(((100 - cond) * 0.0045) * (v.originalValue || v.value || 15000))) : 0;
+  const ipoCost = v.type === "bike" ? 45 : 75;
+  const repaintCost = Math.max(450, Math.round((v.originalValue || v.value || 15000) * 0.025));
+  const ageYears = Math.floor((v.ageMonths || 0) / 12);
+  const modal = $("customModal");
+  if (!modal) return;
+
   modal.innerHTML = `
-    <div class="modal-card" role="dialog" aria-modal="true" aria-label="${escapeHTML(v.brand)} ${escapeHTML(v.name)}">
-      <div class="vehicle-preview-stage">${getVehicle3DSVG(type, v.visual, v.color)}</div>
-      <h3 style="margin-top: 12px;">${escapeHTML(v.brand)} ${escapeHTML(v.name)}${v.cc ? ` · ${escapeHTML(v.cc)}` : ""}</h3>
-      <p class="muted" style="margin-bottom: 10px;">${escapeHTML(v.category || (type === "bike" ? "Motociclo" : "Automóvel"))} · Réplica Oficial</p>
-      <div class="info-row"><span>Preço</span><strong>${money(v.price)}</strong></div>
-      <div class="info-row"><span>Manutenção & Seguro</span><strong>${money(v.annualCost)}/ano</strong></div>
-      <div class="info-row"><span>Carta Necessária</span><strong style="color:${hasLic ? "var(--success-color)" : "var(--danger-color)"};">${escapeHTML(licName)}</strong></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Oficina e Gestão">
+      <div class="vehicle-preview-stage">${getVehicle3DSVG(v.type || "car", v.visual, v.color, v.imageSrc || null)}</div>
+      <h3 style="margin-top:10px;">${escapeHTML(v.name)}</h3>
+      <p class="muted" style="margin-bottom:8px;"><span class="color-swatch-dot" style="background:${escapeHTML(v.color || "#3b82f6")};"></span>${escapeHTML(v.colorName || "Cor padrão")} · ${formatKm(v.km || 0)} · ${ageYears} anos</p>
+      <div class="info-row"><span>Valor de Mercado</span><strong>${money(v.value)}</strong></div>
+      <div class="info-row"><span>Estado Mecânico</span><strong style="color:${cond < 60 ? "var(--danger-color)" : "var(--success-color)"};">${cond}%</strong></div>
+      <div class="info-row"><span>Inspeção (IPO)</span><strong style="color:${v.inspectionDue ? "var(--danger-color)" : "var(--success-color)"};">${v.inspectionDue ? "⚠️ Expirada" : "✔ Em dia"}</strong></div>
+      <div class="info-row"><span>Seguro Ativo</span><strong>${escapeHTML(ins.label)} (${money(Math.round((v.annualCost || 0) * ins.costMult))}/ano)</strong></div>
+
+      ${colorOpts.length > 1 ? `
+        <div style="margin-top:10px;">
+          <small class="muted" style="display:block; margin-bottom:6px;">🎨 Pintura Oficial na Oficina (${money(repaintCost)}):</small>
+          <div class="color-swatch-row">
+            ${colorOpts.map(co => `
+              <button type="button" class="color-swatch-btn${co.src === v.imageSrc ? " active" : ""}" onclick="repaintVehicle('${v.id}', '${escapeHTML(co.id)}')">
+                <span class="color-swatch-dot" style="background:${escapeHTML(co.hex)};"></span>${escapeHTML(co.name)}
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      ` : ""}
+
       <div class="modal-buttons">
-        <button type="button" class="primary-btn full-width" onclick="closeCustomModal(); buyVehicle('${type}', ${idx});">${hasLic ? `Comprar (${money(v.price)})` : "🔒 Precisas de Carta"}</button>
+        ${cond < 98 ? `<button type="button" class="primary-btn full-width" onclick="serviceVehicle('${v.id}')">🔧 Revisão & Reparação (${money(serviceCost)})</button>` : ""}
+        ${v.inspectionDue ? `<button type="button" class="primary-btn full-width" onclick="inspectVehicle('${v.id}')">📋 Fazer Inspeção IPO (${money(ipoCost)})</button>` : ""}
+        <button type="button" class="secondary-btn full-width" onclick="toggleVehicleInsurance('${v.id}')">🛡️ Mudar para ${v.insuranceTier === "full" ? "Terceiros" : "Danos Próprios"}</button>
+        <button type="button" class="danger-btn full-width" onclick="closeCustomModal(); sellVehicle('${v.id}')">💰 Vender Viatura (${money(v.value)})</button>
         <button type="button" class="secondary-btn full-width" onclick="closeCustomModal()">Fechar</button>
       </div>
     </div>
@@ -710,42 +1280,73 @@ function openVehiclePreviewModal(type, idx) {
   modal.classList.remove("hidden");
 }
 
-function buyVehicle(type, idx) {
-  const player = game.player;
-  let vehicle = null;
-  if (type === "car") {
-    vehicle = availableCars[idx];
-    if (!vehicle) return;
-    if (!player.licenses[vehicle.reqLicense]) { showToast("Não tens carta para este carro!"); return; }
-  } else {
-    vehicle = availableBikes[idx];
-    if (!vehicle) return;
-    if (!player.licenses[vehicle.reqLicense]) { showToast("Não tens a carta de mota adequada!"); return; }
-  }
-
-  if (player.bank < vehicle.price) { showToast("Sem saldo na conta."); return; }
-  player.bank -= vehicle.price;
-  const classicVisuals = [
-    "porsche_911", "ferrari_f8", "rolls_phantom", "vespa_primavera", "harley_iron883",
-    "supercar", "limo", "coupe", "retro_scooter", "cruiser"
-  ];
-  game.vehicles.push({
-    id: createId("veh"),
-    name: `${vehicle.brand} ${vehicle.name}`,
-    brand: vehicle.brand,
-    model: vehicle.name,
-    type,
-    visual: vehicle.visual || (type === "bike" ? "yamaha_aerox" : "toyota_yaris"),
-    color: vehicle.color || "#3b82f6",
-    value: vehicle.price,
-    originalValue: vehicle.price,
-    ageMonths: 0,
-    isClassic: classicVisuals.includes(vehicle.visual),
-    annualCost: vehicle.annualCost
-  });
-  addEvent(`Compraste o veículo ${vehicle.brand} ${vehicle.name}! 🚘🏍️`, "positive");
+function serviceVehicle(vehId) {
+  const v = (game.vehicles || []).find(x => x.id === vehId);
+  if (!v) return;
+  const cond = Math.round(v.condition ?? 100);
+  if (cond >= 98) { showToast("A viatura está em ótimo estado!"); return; }
+  const cost = Math.max(120, Math.round(((100 - cond) * 0.0045) * (v.originalValue || v.value || 15000)));
+  if (game.player.bank < cost) { showToast(`Precisas de ${money(cost)}.`); return; }
+  game.player.bank -= cost;
+  v.condition = 100;
+  v.value = Math.round(v.value * 1.05);
+  addFinanceEvent(`Oficina & revisão (${v.name}): -${money(cost)}.`);
+  addEvent(`🔧 Fizeste a revisão completa ao ${v.name} (estado restaurado para 100%).`, "positive");
+  showToast("Revisão concluída!");
   saveGame();
   renderGame();
+  openVehicleGarageModal(vehId);
+}
+
+function inspectVehicle(vehId) {
+  const v = (game.vehicles || []).find(x => x.id === vehId);
+  if (!v) return;
+  const cost = v.type === "bike" ? 45 : 75;
+  if (game.player.bank < cost) { showToast(`Precisas de ${money(cost)}.`); return; }
+  game.player.bank -= cost;
+  v.inspectionDue = false;
+  v.monthsSinceInspection = 0;
+  addFinanceEvent(`Inspeção periódica IPO (${v.name}): -${money(cost)}.`);
+  addEvent(`📋 ${v.name} passou na inspeção periódica obrigatória!`, "positive");
+  showToast("Inspeção aprovada!");
+  saveGame();
+  renderGame();
+  openVehicleGarageModal(vehId);
+}
+
+function toggleVehicleInsurance(vehId) {
+  const v = (game.vehicles || []).find(x => x.id === vehId);
+  if (!v) return;
+  v.insuranceTier = v.insuranceTier === "full" ? "basic" : "full";
+  const lbl = VEHICLE_INSURANCE_TIERS[v.insuranceTier].label;
+  addEvent(`🛡️ Alteraste o seguro do ${v.name} para ${lbl}.`, "neutral");
+  showToast(`Seguro atualizado: ${lbl}`);
+  saveGame();
+  renderGame();
+  openVehicleGarageModal(vehId);
+}
+
+function repaintVehicle(vehId, colorId) {
+  const v = (game.vehicles || []).find(x => x.id === vehId);
+  if (!v) return;
+  const tplList = v.type === "bike" ? availableBikes : availableCars;
+  const tpl = tplList.find(x => x.id === v.templateId || x.visual === v.visual);
+  if (!tpl) return;
+  const opts = getVehicleColorOptions(v.type || "car", tpl);
+  const picked = opts.find(c => c.id === colorId);
+  if (!picked || picked.src === v.imageSrc) return;
+  const cost = Math.max(450, Math.round((v.originalValue || v.value || 15000) * 0.025));
+  if (game.player.bank < cost) { showToast(`Precisas de ${money(cost)} para pintar a viatura.`); return; }
+  game.player.bank -= cost;
+  v.color = picked.hex;
+  v.colorName = picked.name;
+  v.imageSrc = picked.src;
+  addFinanceEvent(`Pintura na oficina (${v.name} → ${picked.name}): -${money(cost)}.`);
+  addEvent(`🎨 Pintaste o teu ${v.name} de ${picked.name}!`, "positive");
+  showToast(`Nova cor: ${picked.name}!`);
+  saveGame();
+  renderGame();
+  openVehicleGarageModal(vehId);
 }
 
 function processVehiclesPeriod(stepMonths = 12) {
@@ -757,30 +1358,51 @@ function processVehiclesPeriod(stepMonths = 12) {
   game.vehicles.forEach(v => {
     v.originalValue ??= v.value || 10000;
     v.ageMonths = (Number(v.ageMonths) || 0) + months;
-    v.isClassic ??= [
-      "porsche_911", "ferrari_f8", "rolls_phantom", "vespa_primavera", "harley_iron883",
-      "supercar", "limo", "coupe", "retro_scooter", "cruiser"
-    ].includes(v.visual);
-    const yearsOld = v.ageMonths / 12;
-
-    if (v.isClassic && yearsOld >= 18) {
-      // Veículos clássicos valorizam gradualmente após 18 anos
-      const maxVal = Math.round(v.originalValue * 1.35);
-      v.value = Math.min(maxVal, Math.round(v.value * (1 + 0.02 * ratio)));
-    } else {
-      const floorVal = Math.max(300, Math.round(v.originalValue * 0.2));
-      const depRate = yearsOld < 5 ? 0.08 : 0.05;
-      v.value = Math.max(floorVal, Math.round(v.value * (1 - depRate * ratio)));
+    v.km = (Number(v.km) || 0) + Math.round((v.type === "bike" ? randomNumber(2500, 6200) : randomNumber(8000, 17500)) * ratio);
+    v.condition = clamp((v.condition ?? 100) - Math.round((3.5 + Math.random() * 4.5) * ratio), 20, 100);
+    v.insuranceTier ??= "basic";
+    v.monthsSinceInspection = (Number(v.monthsSinceInspection) || 0) + months;
+    if (v.ageMonths >= 48 && v.monthsSinceInspection >= 24) {
+      if (v.inspectionDue && Math.random() < 0.35 * ratio) {
+        const fine = 250;
+        game.player.bank -= fine;
+        addFinanceEvent(`Multa por falta de inspeção (${v.name}): -${money(fine)}.`);
+        addEvent(`🚓 Foste multado/a em ${money(fine)} por circular sem inspeção IPO no ${v.name}!`, "negative");
+      }
+      v.inspectionDue = true;
     }
 
+    // Risco de avaria mecânica se estado baixo
+    if (v.condition < 55 && Math.random() < 0.32 * ratio) {
+      const ins = VEHICLE_INSURANCE_TIERS[v.insuranceTier] || VEHICLE_INSURANCE_TIERS.basic;
+      const rawRepair = Math.max(240, Math.round((v.originalValue || 12000) * 0.032));
+      const playerPays = Math.round(rawRepair * (1 - ins.breakdownCover));
+      game.player.bank -= playerPays;
+      v.condition = clamp(v.condition + 22, 30, 90);
+      addFinanceEvent(`Avaria mecânica (${v.name} · ${ins.label}): -${money(playerPays)}.`);
+      addEvent(`🔧 O teu ${v.name} teve uma avaria na estrada! Pagaste ${money(playerPays)}${ins.breakdownCover >= 0.5 ? " (seguro cobriu 80%)" : ""}.`, "negative");
+    }
+
+    const yearsOld = v.ageMonths / 12;
+    if (v.isClassic && yearsOld >= 18) {
+      const maxVal = Math.round(v.originalValue * 1.4);
+      v.value = Math.min(maxVal, Math.round(v.value * (1 + 0.022 * ratio)));
+    } else {
+      const floorVal = Math.max(350, Math.round(v.originalValue * 0.16));
+      const depRate = yearsOld < 5 ? 0.08 : 0.05;
+      const condPenalty = v.condition < 60 ? 0.025 : 0;
+      v.value = Math.max(floorVal, Math.round(v.value * (1 - (depRate + condPenalty) * ratio)));
+    }
+
+    const ins = VEHICLE_INSURANCE_TIERS[v.insuranceTier] || VEHICLE_INSURANCE_TIERS.basic;
     const ageMaintMult = 1 + Math.min(0.45, yearsOld * 0.02);
-    annualTotal += Math.round((v.annualCost || 0) * ageMaintMult);
+    annualTotal += Math.round((v.annualCost || 0) * ins.costMult * ageMaintMult);
   });
 
   const total = Math.round(annualTotal * ratio);
   if (total <= 0) return;
   game.player.bank -= total;
-  addFinanceEvent(`Seguro e manutenção de veículos (${months}m): -${money(total)}.`);
+  addFinanceEvent(`Seguros e manutenção automóvel (${months}m): -${money(total)}.`);
 }
 
 function processVehiclesYear() {
@@ -790,7 +1412,9 @@ function processVehiclesYear() {
 function renderVehiclesSection() {
   const container = $("vehiclesSectionContainer");
   if (!container) return;
+  ensureVehicleMarket();
   const player = game.player;
+  const activeTab = game.vehicleUi.tab || "new_cars";
 
   let html = `<div class="panel"><h3>📜 Cartas de Condução</h3><div class="button-list">`;
   Object.keys(licenseRules).forEach(key => {
@@ -807,39 +1431,48 @@ function renderVehiclesSection() {
   });
   html += `</div></div>`;
 
-  html += `<div class="panel" style="margin-top: 15px;"><h3>🚗 Stand Automóvel (Marcas Oficiais)</h3><div class="button-list" style="margin-top: 8px;">`;
-  availableCars.forEach((c, idx) => {
-    const hasLic = Boolean(player.licenses[c.reqLicense]);
+  const tabMeta = {
+    new_cars:  { title: "🚗 Stand Carros Novos (0 km)", list: game.vehicleMarket.newCars || [] },
+    used_cars: { title: "🚘 Stand Carros Usados (c/ Km)", list: game.vehicleMarket.usedCars || [] },
+    new_bikes: { title: "🏍️ Stand Motas Novas (0 km)", list: game.vehicleMarket.newBikes || [] },
+    used_bikes:{ title: "🛵 Stand Motas Usadas (c/ Km)", list: game.vehicleMarket.usedBikes || [] }
+  };
+  const current = tabMeta[activeTab] || tabMeta.new_cars;
+
+  html += `
+    <div class="panel" style="margin-top: 15px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+        <h3 style="margin:0;">${current.title}</h3>
+        <button type="button" class="small-btn" onclick="refreshVehicleMarket()">🔄 Novos Anúncios</button>
+      </div>
+      <div class="invest-tabs" style="margin-bottom:10px;">
+        <button type="button" class="invest-tab-btn${activeTab === "new_cars" ? " active" : ""}" onclick="setVehicleMarketTab('new_cars')">🚗 Carros Novos</button>
+        <button type="button" class="invest-tab-btn${activeTab === "used_cars" ? " active" : ""}" onclick="setVehicleMarketTab('used_cars')">🚘 Carros Usados</button>
+        <button type="button" class="invest-tab-btn${activeTab === "new_bikes" ? " active" : ""}" onclick="setVehicleMarketTab('new_bikes')">🏍️ Motas Novas</button>
+        <button type="button" class="invest-tab-btn${activeTab === "used_bikes" ? " active" : ""}" onclick="setVehicleMarketTab('used_bikes')">🛵 Motas Usadas</button>
+      </div>
+      <p class="muted" style="margin-bottom:10px; font-size:0.82rem;">Catálogo rotativo de 76 modelos reais (comuns e exóticos). Clica num veículo para ver detalhes, escolher cor oficial ou seguro.</p>
+      <div class="button-list">
+  `;
+
+  current.list.forEach(item => {
+    const hasLic = Boolean(player.licenses[item.reqLicense]);
+    const licShort = licenseRules[item.reqLicense]?.name?.replace("Carta ", "").split(" ")[0] || item.reqLicense;
+    const tierTxt = item.tier === "exotic" ? " · ⭐ Exótico" : (item.tier === "luxury" ? " · Luxo" : "");
     html += `
       <div class="vehicle-row">
-        <div class="vehicle-thumb" style="cursor:pointer;" onclick="openVehiclePreviewModal('car', ${idx})">${getVehicle3DSVG("car", c.visual, c.color)}</div>
-        <div class="vehicle-row-info" style="cursor:pointer;" onclick="openVehiclePreviewModal('car', ${idx})">
-          <strong>${escapeHTML(c.brand)} ${escapeHTML(c.name)}</strong>
-          <small>${escapeHTML(c.category || "Automóvel")} · ${money(c.price)} · Manut.: ${money(c.annualCost)}/ano</small>
+        <div class="vehicle-thumb" style="cursor:pointer;" onclick="openVehiclePreviewModal('${item.listingId}')">${getVehicle3DSVG(item.type, item.visual, item.colorHex, item.imageSrc)}</div>
+        <div class="vehicle-row-info" style="cursor:pointer;" onclick="openVehiclePreviewModal('${item.listingId}')">
+          <strong>${escapeHTML(item.brand)} ${escapeHTML(item.name)}${item.cc ? ` [${escapeHTML(item.cc)}]` : ""}</strong>
+          <small><span class="color-swatch-dot" style="background:${escapeHTML(item.colorHex)};"></span>${escapeHTML(item.colorName)} · ${formatKm(item.km)}${item.isUsed ? ` · ${item.ageYears}a · ${item.condition}%` : ""}${tierTxt}</small>
+          <small><strong>${money(item.price)}</strong> · Manut.: ${money(item.annualCost)}/ano</small>
         </div>
-        <button type="button" class="small-btn" onclick="buyVehicle('car', ${idx})">${hasLic ? "Comprar" : "🔒 Carta B"}</button>
+        <button type="button" class="small-btn" onclick="openVehiclePreviewModal('${item.listingId}')">${hasLic ? "Ver" : "🔒 " + escapeHTML(licShort)}</button>
       </div>
     `;
   });
-  html += `</div></div>`;
 
-  html += `<div class="panel" style="margin-top: 15px;"><h3>🏍️ Stand de Motas (Marcas Oficiais)</h3><div class="button-list" style="margin-top: 8px;">`;
-  availableBikes.forEach((b, idx) => {
-    const hasLic = Boolean(player.licenses[b.reqLicense]);
-    const licLabel = licenseRules[b.reqLicense]?.name?.replace("Carta ", "") || b.reqLicense;
-    html += `
-      <div class="vehicle-row">
-        <div class="vehicle-thumb" style="cursor:pointer;" onclick="openVehiclePreviewModal('bike', ${idx})">${getVehicle3DSVG("bike", b.visual, b.color)}</div>
-        <div class="vehicle-row-info" style="cursor:pointer;" onclick="openVehiclePreviewModal('bike', ${idx})">
-          <strong>${escapeHTML(b.brand)} ${escapeHTML(b.name)} [${escapeHTML(b.cc)}]</strong>
-          <small>Preço: ${money(b.price)} · Manutenção: ${money(b.annualCost)}/ano</small>
-        </div>
-        <button type="button" class="small-btn" onclick="buyVehicle('bike', ${idx})">${hasLic ? "Comprar" : "🔒 " + escapeHTML(licLabel)}</button>
-      </div>
-    `;
-  });
   html += `</div></div>`;
-
   container.innerHTML = html;
 }
 
@@ -2389,6 +3022,12 @@ function renderRealEstateInvestmentsContent() {
         const cMeta = getCountryRealEstateMeta(pCountry);
         const isPrimary = p.status === "primary";
         const yieldPct = p.value > 0 ? (((p.rentalIncomeAnnual || 0) / p.value) * 100).toFixed(1) : "0.0";
+        const t = p.tenant;
+        const tenantLine = isPrimary
+          ? ""
+          : (p.vacant
+            ? `<small style="display:block; color:var(--danger-color);">🏚️ Devoluto · Clica em Inquilino para arrendar</small>`
+            : `<small style="display:block;">Inquilino: ${escapeHTML(t ? `${t.name} ${t.surname}` : "Ativo")}${p.managedByAgency ? " · 🏢 Agência" : ""}${t?.rentOwed > 0 ? ` · ⚠️ Dívida ${money(t.rentOwed)}` : ""}${t?.needsRepair ? " · 🔧 Avaria" : ""}</small>`);
         html += `
           <div class="person-card" style="flex-direction: column; align-items: stretch; gap: 8px;">
             <div style="display:flex; align-items:center; gap:10px;">
@@ -2397,10 +3036,12 @@ function renderRealEstateInvestmentsContent() {
                 <strong>${escapeHTML(p.title)}</strong>
                 <small style="display:block;">${cMeta.flag} ${escapeHTML(p.address)}</small>
                 <small style="display:block; color:var(--success-color);">${isPrimary ? "🏠 Moradia Principal" : `💰 +${money(p.rentalIncomeAnnual)}/ano (${yieldPct}%/ano)`}</small>
+                ${tenantLine}
                 <small style="display:block;">Valor: ${money(p.value)}${p.mortgageRemaining > 0 ? ` · Hipoteca: ${money(p.mortgageRemaining)}` : ""}</small>
               </div>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              ${!isPrimary ? `<button type="button" class="small-btn" style="flex:1;" onclick="openPropertyTenantModal('${p.id}')">🔑 Inquilino</button>` : ""}
               <button type="button" class="small-btn" style="flex:1;" onclick="renovateProperty('${p.id}')" ${p.renovatedThisPeriod ? "disabled" : ""}>🔧 Remodelar</button>
               <button type="button" class="small-btn" style="flex:1;" onclick="togglePropertyStatus('${p.id}')">${isPrimary ? "Arrendar" : "Morar Aqui"}</button>
               <button type="button" class="small-btn danger-btn" style="flex:1;" onclick="sellProperty('${p.id}')">Vender</button>
@@ -2627,6 +3268,14 @@ function openAssetTradeModal(assetId) {
   });
 }
 
+function getCountryTaxProfile(countryName) {
+  const c = countryName || game?.player?.country || "Portugal";
+  if (typeof COUNTRY_TAX_PROFILES !== "undefined" && COUNTRY_TAX_PROFILES[c]) {
+    return COUNTRY_TAX_PROFILES[c];
+  }
+  return { label: `Impostos (${c})`, taxMult: 1.0, livingCostMult: 1.0, bankRate: 0.02, summary: "Regime fiscal padrão" };
+}
+
 function computeAnnualIncomeTax(annualGross) {
   const gross = Math.max(0, Number(annualGross) || 0);
   if (gross <= 8200) return { gross, tax: 0, net: gross, effectiveRate: 0 };
@@ -2648,12 +3297,14 @@ function computeAnnualIncomeTax(annualGross) {
     prev = b.limit;
   }
 
-  tax = Math.round(tax);
+  const prof = getCountryTaxProfile(game?.player?.country);
+  tax = Math.round(tax * (prof.taxMult || 1.0));
   return {
     gross,
     tax,
     net: Math.max(0, gross - tax),
-    effectiveRate: gross > 0 ? tax / gross : 0
+    effectiveRate: gross > 0 ? tax / gross : 0,
+    countryLabel: prof.label
   };
 }
 
@@ -2662,19 +3313,24 @@ function processBankAndLivingPeriod(stepMonths = 12) {
   const player = game.player;
   const months = Math.max(1, Number(stepMonths) || 12);
   const ratio = months / 12;
+  const prof = getCountryTaxProfile(player.country);
+  const ecoTone = game.worldMarketEvent?.tone || "neutral";
+  const rateShift = ecoTone === "negative" ? 0.006 : (ecoTone === "positive" ? 0.002 : 0);
+  const inflationMult = ecoTone === "negative" ? 1.12 : (ecoTone === "positive" ? 1.03 : 1.0);
 
-  // Juros bancários sobre saldo positivo
+  // Juros bancários sobre saldo positivo (conforme país e conjuntura)
   if (player.bankAccount && player.bank > 0) {
-    const interest = Math.round(player.bank * 0.018 * ratio);
+    const effBankRate = Math.max(0.005, (prof.bankRate || 0.018) + rateShift);
+    const interest = Math.round(player.bank * effBankRate * ratio);
     if (interest >= 2) {
       player.bank += interest;
-      addFinanceEvent(`Juros bancários (${months}m): +${money(interest)}.`);
+      addFinanceEvent(`Juros bancários (${player.country} · ${months}m): +${money(interest)}.`);
     }
   }
 
   // Juros sobre dívida pessoal em aberto
   if ((player.personalDebt || 0) > 0) {
-    const debtInt = Math.round(player.personalDebt * 0.09 * ratio);
+    const debtInt = Math.round(player.personalDebt * (0.09 + rateShift) * ratio);
     if (debtInt >= 2) {
       player.personalDebt += debtInt;
       player.debt += debtInt;
@@ -2682,15 +3338,15 @@ function processBankAndLivingPeriod(stepMonths = 12) {
     }
   }
 
-  // Despesas básicas de subsistência para adultos fora da prisão
+  // Despesas básicas de subsistência ajustadas ao país & inflação global
   const inPrison = (Number(player.prisonMonths) || 0) > 0;
   if (player.age >= 18 && !inPrison) {
     const hasOwnHome = Boolean(player.activeRental || (game.properties || []).some(p => p.status === "primary"));
-    const annualLiving = hasOwnHome ? 2640 : 1140;
-    const livingCost = Math.round(annualLiving * ratio);
+    const baseLiving = hasOwnHome ? 2640 : 1140;
+    const livingCost = Math.round(baseLiving * (prof.livingCostMult || 1.0) * inflationMult * ratio);
     if (livingCost > 0) {
       player.bank -= livingCost;
-      addFinanceEvent(`Despesas básicas (${hasOwnHome ? "casa própria/arrendada" : "casa dos pais"} · ${months}m): -${money(livingCost)}.`);
+      addFinanceEvent(`Custo de vida em ${player.country} (${months}m): -${money(livingCost)}.`);
     }
   }
 }

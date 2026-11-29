@@ -7,7 +7,7 @@
   <meta name="description" content="A tua vida. As tuas escolhas. Simulador de vida interativo.">
   <meta property="og:title" content="StarLife">
   <meta property="og:description" content="A tua vida. As tuas escolhas. Simulador de vida interativo.">
-  <link rel="stylesheet" href="style.css?v=20261128_21">
+  <link rel="stylesheet" href="style.css?v=20261128_22">
 </head>
 <body>
 
@@ -454,6 +454,14 @@
                 </span>
                 <span class="menu-chevron">›</span>
               </button>
+              <button type="button" id="openWillBtn" class="menu-row">
+                <span class="menu-icon tint-amber">📜</span>
+                <span class="menu-row-text">
+                  <strong>Testamento & Herança</strong>
+                  <small id="willStatusMeta">Definir partilha de bens para os herdeiros</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
             </div>
           </div>
         </div>
@@ -521,17 +529,33 @@
                 </span>
                 <span class="menu-chevron">›</span>
               </button>
+              <button type="button" id="socialMediaActivityBtn" class="menu-row">
+                <span class="menu-icon tint-rose">📱</span>
+                <span class="menu-row-text">
+                  <strong>Redes Sociais & Fama</strong>
+                  <small id="socialMediaActivityMeta">InstaStar: publicações, viralidade e patrocínios</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
             </div>
           </div>
 
           <div class="section-block">
-            <h3 class="section-heading">Lazer & Sorte</h3>
+            <h3 class="section-heading">Lazer, Animais & Sorte</h3>
             <div class="menu-list">
               <button type="button" id="vacationActivityBtn" class="menu-row">
-                <span class="menu-icon tint-blue">🏖️</span>
+                <span class="menu-icon tint-blue">✈️</span>
                 <span class="menu-row-text">
-                  <strong>Férias de Descanso</strong>
-                  <small id="vacationActivityMeta">Aumentar felicidade e relaxar (350 €)</small>
+                  <strong>Viagens & Férias</strong>
+                  <small id="vacationActivityMeta">Escolher destino, alojamento e companhia</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+              <button type="button" id="petsActivityBtn" class="menu-row">
+                <span class="menu-icon tint-amber">🐾</span>
+                <span class="menu-row-text">
+                  <strong>Animais de Estimação</strong>
+                  <small id="petsActivityMeta">Adotar ou comprar cães, gatos, exóticos e cavalos</small>
                 </span>
                 <span class="menu-chevron">›</span>
               </button>
@@ -561,13 +585,13 @@
           </div>
 
           <div class="section-block">
-            <h3 class="section-heading">Submundo & Risco</h3>
+            <h3 class="section-heading">Submundo & Justiça</h3>
             <div class="menu-list">
               <button type="button" id="crimeActivityBtn" class="menu-row">
                 <span class="menu-icon tint-slate">🕶️</span>
                 <span class="menu-row-text">
-                  <strong>Pequeno Golpe</strong>
-                  <small>Ganho rápido, multa ou prisão (16+ · Alto Risco)</small>
+                  <strong>Submundo & Justiça</strong>
+                  <small>Crimes por risco, tribunal, advogados e prisão (15+)</small>
                 </span>
                 <span class="menu-chevron">›</span>
               </button>
@@ -671,6 +695,22 @@
           </div>
           <div id="sportsContainer"></div>
         </div>
+
+        <div id="socialMediaSectionContent" class="sub-content hidden">
+          <div class="subpage-header">
+            <button type="button" id="closeSocialMediaBtn" class="back-btn">← Voltar</button>
+            <h3>📱 InstaStar · Redes Sociais</h3>
+          </div>
+          <div id="socialMediaContainer"></div>
+        </div>
+
+        <div id="petsSectionContent" class="sub-content hidden">
+          <div class="subpage-header">
+            <button type="button" id="closePetsBtn" class="back-btn">← Voltar</button>
+            <h3>🐾 Animais de Estimação</h3>
+          </div>
+          <div id="petsContainer"></div>
+        </div>
       </section>
     </main>
 
@@ -709,12 +749,12 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script src="data.js?v=20261128_21"></script>
-  <script src="utils.js?v=20261128_21"></script>
-  <script src="avatar.js?v=20261128_21"></script>
-  <script src="economy.js?v=20261128_21"></script>
-  <script src="life.js?v=20261128_21"></script>
-  <script src="setup.js?v=20261128_21"></script>
-  <script src="main.js?v=20261128_21"></script>
+  <script src="data.js?v=20261128_22"></script>
+  <script src="utils.js?v=20261128_22"></script>
+  <script src="avatar.js?v=20261128_22"></script>
+  <script src="economy.js?v=20261128_22"></script>
+  <script src="life.js?v=20261128_22"></script>
+  <script src="setup.js?v=20261128_22"></script>
+  <script src="main.js?v=20261128_22"></script>
 </body>
 </html>
