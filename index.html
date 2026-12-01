@@ -7,7 +7,7 @@
   <meta name="description" content="A tua vida. As tuas escolhas. Simulador de vida interativo.">
   <meta property="og:title" content="StarLife">
   <meta property="og:description" content="A tua vida. As tuas escolhas. Simulador de vida interativo.">
-  <link rel="stylesheet" href="style.css?v=20261128_22">
+  <link rel="stylesheet" href="style.css?v=20261130_10">
 </head>
 <body>
 
@@ -174,10 +174,15 @@
               <strong id="healthValue">100%</strong>
               <div class="bar"><div id="healthBar" class="fill"></div></div>
             </div>
-            <div class="stat-bar" style="margin-bottom: 10px;">
+            <div class="stat-bar">
               <span>😊 Felicidade</span>
               <strong id="happinessValue">80%</strong>
               <div class="bar"><div id="happinessBar" class="fill"></div></div>
+            </div>
+            <div class="stat-bar" style="margin-bottom: 10px;">
+              <span>🧠 Stress <small id="burnoutBadge" class="burnout-inline-tag hidden">🔥 Burnout</small></span>
+              <strong id="stressValue">12%</strong>
+              <div class="bar"><div id="stressBar" class="fill"></div></div>
             </div>
             <div class="info-list">
               <div class="info-row"><span>Identidade</span><strong id="identityValue">Masculino · Heterossexual</strong></div>
@@ -211,6 +216,11 @@
             <div id="recentEvents" class="events-list"></div>
           </div>
         </div>
+      </section>
+
+      <!-- SEPARADOR TELEFONE: SMARTPHONE INTERATIVO -->
+      <section id="phoneTab" class="tab-content phone-tab-section hidden">
+        <div id="phoneDeviceMount"></div>
       </section>
 
       <!-- SEPARADOR 2: CARREIRA -->
@@ -280,6 +290,7 @@
             <button type="button" class="back-btn" data-career-back>← Voltar</button>
             <h3>🏢 Empresas & Negócios</h3>
           </div>
+          <div id="businessGroupsSection"></div>
           <div class="panel">
             <button type="button" id="createBusinessBtn" class="primary-btn full-width" style="margin-bottom: 12px;">+ Criar Nova Empresa / Negócio</button>
             <div id="businessList"></div>
@@ -289,6 +300,10 @@
             <p class="muted" style="margin: 4px 0 10px;">Compra empresas já existentes com equipa e reputação ou cria a tua do zero.</p>
             <div id="businessMarketList"></div>
           </div>
+        </div>
+
+        <div id="subBusinessDetail" class="sub-content hidden">
+          <div id="businessDetailMount"></div>
         </div>
       </section>
 
@@ -337,7 +352,15 @@
                 <span class="menu-icon tint-amber">🚗</span>
                 <span class="menu-row-text">
                   <strong>Veículos & Cartas</strong>
-                  <small>Tirar cartas de condução e comprar viaturas</small>
+                  <small>Cartas (carro, mota, barco, helicóptero, avião) e frota</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+              <button type="button" class="menu-row" data-patrimony-sub="subPrivateStaff">
+                <span class="menu-icon tint-purple">👔</span>
+                <span class="menu-row-text">
+                  <strong>Funcionários Privados</strong>
+                  <small id="patrimonyStaffMeta">Governanta, mecânico, motoristas, pilotos e capitão</small>
                 </span>
                 <span class="menu-chevron">›</span>
               </button>
@@ -346,6 +369,14 @@
                 <span class="menu-row-text">
                   <strong>Investimentos</strong>
                   <small id="patrimonyInvestMeta">Ações, NFTs, Criptos, Imobiliário & Terrenos</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+              <button type="button" id="openAuctionHouseBtn" class="menu-row">
+                <span class="menu-icon tint-amber">🔨</span>
+                <span class="menu-row-text">
+                  <strong>Leilões Exclusivos</strong>
+                  <small id="patrimonyAuctionMeta">Carros clássicos/raros e imóveis penhorados</small>
                 </span>
                 <span class="menu-chevron">›</span>
               </button>
@@ -392,6 +423,14 @@
           </div>
           <div id="investmentsSectionContainer"></div>
         </div>
+
+        <div id="subPrivateStaff" class="sub-content hidden">
+          <div class="subpage-header">
+            <button type="button" class="back-btn" data-patrimony-back>← Voltar</button>
+            <h3>👔 Funcionários Privados</h3>
+          </div>
+          <div id="privateStaffContainer"></div>
+        </div>
       </section>
 
       <!-- SEPARADOR 4: PESSOAS -->
@@ -413,22 +452,30 @@
           </div>
 
           <div class="section-block">
-            <h3 class="section-heading">Encontros & Amor</h3>
-            <p class="muted" style="margin: 0 4px 8px; font-size: 0.82rem;">Conhece amigos em bares, discotecas, jogos ou ginásio e evolui para namoro ou caso secreto.</p>
+            <h3 class="section-heading">Encontros & Vida Social</h3>
+            <p class="muted" style="margin: 0 4px 8px; font-size: 0.82rem;">Conhece amigos em bares, discotecas ou estádios — ou abre a app Faísca e Mensagens no teu <strong>📱 Telefone</strong>.</p>
             <div class="menu-list">
-              <button type="button" id="casualIntimacyBtn" class="menu-row">
-                <span class="menu-icon tint-rose">💘</span>
-                <span class="menu-row-text">
-                  <strong>App Faísca · Encontros</strong>
-                  <small>Escolhe género, dá interesse e marca encontros (18+)</small>
-                </span>
-                <span class="menu-chevron">›</span>
-              </button>
               <button type="button" id="goToSocialVenuesBtn" class="menu-row">
                 <span class="menu-icon tint-blue">🍻</span>
                 <span class="menu-row-text">
                   <strong>Sair & Conhecer Pessoas</strong>
-                  <small>Ir a bares, discotecas, jogos de futebol ou ginásio</small>
+                  <small>Ir a bares, discotecas ou jogos de futebol</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+              <button type="button" id="openVipClubPeopleBtn" class="menu-row">
+                <span class="menu-icon tint-purple">💎</span>
+                <span class="menu-row-text">
+                  <strong>Círculo VIP</strong>
+                  <small id="vipClubPeopleMeta">Conhecer celebridades, bilionários e fechar parcerias</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
+              <button type="button" id="openAdoptionCenterBtn" class="menu-row">
+                <span class="menu-icon tint-green">🏛️</span>
+                <span class="menu-row-text">
+                  <strong>Agência de Adoção</strong>
+                  <small id="adoptionStatusMeta">Adotar uma criança (singular ou casal · 21+)</small>
                 </span>
                 <span class="menu-chevron">›</span>
               </button>
@@ -499,6 +546,14 @@
                 </span>
                 <span class="menu-chevron">›</span>
               </button>
+              <button type="button" id="mentalHealthActivityBtn" class="menu-row">
+                <span class="menu-icon tint-blue">🧠</span>
+                <span class="menu-row-text">
+                  <strong>Saúde Mental & Rotina</strong>
+                  <small id="mentalHealthActivityMeta">Stress, burnout, rotina semanal, psicólogo e spa</small>
+                </span>
+                <span class="menu-chevron">›</span>
+              </button>
             </div>
           </div>
 
@@ -529,11 +584,11 @@
                 </span>
                 <span class="menu-chevron">›</span>
               </button>
-              <button type="button" id="socialMediaActivityBtn" class="menu-row">
-                <span class="menu-icon tint-rose">📱</span>
+              <button type="button" id="vipClubActivityBtn" class="menu-row">
+                <span class="menu-icon tint-purple">💎</span>
                 <span class="menu-row-text">
-                  <strong>Redes Sociais & Fama</strong>
-                  <small id="socialMediaActivityMeta">InstaStar: publicações, viralidade e patrocínios</small>
+                  <strong>Círculo VIP · Clube Privado</strong>
+                  <small id="vipClubActivityMeta">Eventos de luxo, iates, galas e contactos VIP (18+)</small>
                 </span>
                 <span class="menu-chevron">›</span>
               </button>
@@ -696,14 +751,6 @@
           <div id="sportsContainer"></div>
         </div>
 
-        <div id="socialMediaSectionContent" class="sub-content hidden">
-          <div class="subpage-header">
-            <button type="button" id="closeSocialMediaBtn" class="back-btn">← Voltar</button>
-            <h3>📱 InstaStar · Redes Sociais</h3>
-          </div>
-          <div id="socialMediaContainer"></div>
-        </div>
-
         <div id="petsSectionContent" class="sub-content hidden">
           <div class="subpage-header">
             <button type="button" id="closePetsBtn" class="back-btn">← Voltar</button>
@@ -716,10 +763,132 @@
 
     <nav id="bottomNav" class="bottom-nav">
       <button type="button" class="nav-btn active" data-tab="homeTab">🏠<span>Início</span></button>
+      <button type="button" class="nav-btn" data-tab="phoneTab">📱<span>Telefone</span></button>
       <button type="button" class="nav-btn" data-tab="careerTab">💼<span>Carreira</span></button>
       <button type="button" class="nav-btn" data-tab="patrimonyTab">💰<span>Bens</span></button>
       <button type="button" class="nav-btn" data-tab="peopleTab">👨‍👩‍👧<span>Pessoas</span></button>
       <button type="button" class="nav-btn" data-tab="activitiesTab">⚡<span>Atividades</span></button>
+    </nav>
+  </div>
+
+  <!-- Ecrã Separado: MODO PRISÃO (Outra Realidade) -->
+  <div id="prisonScreen" class="screen prison-screen hidden">
+    <header class="prison-header">
+      <div class="header-identity">
+        <button type="button" id="prisonSettingsBtn" class="prison-settings-btn" title="Definições" aria-label="Definições">⚙️</button>
+        <div id="prisonAvatarContainer" class="prison-avatar"></div>
+        <div class="prison-identity-text">
+          <h2 id="prisonInmateName">Recluso</h2>
+          <p id="prisonFacilityLabel">Estabelecimento Prisional</p>
+        </div>
+      </div>
+      <div class="age-display">
+        <span class="prison-sentence-counter">Pena <strong id="prisonRemainingBadge">0m</strong></span>
+        <button type="button" id="prisonAdvanceBtn" class="prison-advance-btn">+ 1 Ano</button>
+      </div>
+    </header>
+
+    <main class="prison-body">
+      <!-- PRISÃO TAB 1: CELA & ROTINA -->
+      <section id="prisonCellTab" class="prison-tab-content">
+        <div id="prisonSolitaryBanner" class="hidden"></div>
+
+        <div class="prison-section">
+          <h3 class="prison-heading">Ficha do Recluso</h3>
+          <div class="prison-panel">
+            <div class="prison-stat-row">
+              <span>❤️ Saúde</span>
+              <strong id="prisonHealthVal">100%</strong>
+              <div class="prison-bar-track"><div id="prisonHealthBar" class="prison-bar-fill"></div></div>
+            </div>
+            <div class="prison-stat-row">
+              <span>🧠 Moral</span>
+              <strong id="prisonHappinessVal">60%</strong>
+              <div class="prison-bar-track"><div id="prisonHappinessBar" class="prison-bar-fill"></div></div>
+            </div>
+            <div class="prison-stat-row">
+              <span>📋 Bom Comportamento</span>
+              <strong id="prisonBehaviorVal">55%</strong>
+              <div class="prison-bar-track"><div id="prisonBehaviorBar" class="prison-bar-fill"></div></div>
+            </div>
+            <div class="prison-stat-row" style="margin-bottom: 10px;">
+              <span>👊 Respeito no Bloco</span>
+              <strong id="prisonRespectVal">25%</strong>
+              <div class="prison-bar-track"><div id="prisonRespectBar" class="prison-bar-fill"></div></div>
+            </div>
+            <div class="prison-info-grid">
+              <div class="prison-info-row"><span>Número de Recluso</span><strong id="prisonInmateCode">#0000</strong></div>
+              <div class="prison-info-row"><span>Crime</span><strong id="prisonCrimeLabel">—</strong></div>
+              <div class="prison-info-row"><span>Idade Atual</span><strong id="prisonAgeVal">0 anos</strong></div>
+              <div class="prison-info-row"><span>Pecúlio / Cantina</span><strong id="prisonCashVal">0 €</strong></div>
+              <div class="prison-info-row"><span>Facção</span><strong id="prisonFactionLabel">Independente</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="prison-section">
+          <h3 class="prison-heading">Rotina Prisional (1 ação por período)</h3>
+          <div id="prisonRoutineContainer" class="prison-panel"></div>
+        </div>
+
+        <div class="prison-section">
+          <h3 class="prison-heading">Diário da Penitenciária</h3>
+          <div class="prison-panel">
+            <div id="prisonEventsList" class="prison-events-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PRISÃO TAB 2: BLOCO, RECLUSOS & FACÇÕES -->
+      <section id="prisonInmatesTab" class="prison-tab-content hidden">
+        <div class="prison-section">
+          <h3 class="prison-heading">Facções do Estabelecimento</h3>
+          <div id="prisonFactionsContainer"></div>
+        </div>
+        <div class="prison-section">
+          <h3 class="prison-heading">Reclusos do Teu Bloco</h3>
+          <div id="prisonInmatesList" class="prison-list"></div>
+        </div>
+      </section>
+
+      <!-- PRISÃO TAB 3: CANTINA & CONTRABANDO -->
+      <section id="prisonCommissaryTab" class="prison-tab-content hidden">
+        <div class="prison-section">
+          <h3 class="prison-heading">Pecúlio & Transferências</h3>
+          <div id="prisonFundsContainer" class="prison-panel"></div>
+        </div>
+        <div class="prison-section">
+          <h3 class="prison-heading">Cantina & Mercado Interno</h3>
+          <div id="prisonCommissaryList" class="prison-list"></div>
+        </div>
+        <div class="prison-section">
+          <h3 class="prison-heading">Esconderijo da Cela</h3>
+          <div id="prisonInventoryList" class="prison-panel"></div>
+        </div>
+      </section>
+
+      <!-- PRISÃO TAB 4: JUSTIÇA, VISITAS & FUGA -->
+      <section id="prisonJusticeTab" class="prison-tab-content hidden">
+        <div class="prison-section">
+          <h3 class="prison-heading">Visitas & Cabina Telefónica</h3>
+          <div id="prisonVisitationList" class="prison-panel"></div>
+        </div>
+        <div class="prison-section">
+          <h3 class="prison-heading">Tribunal, Recurso & Liberdade Condicional</h3>
+          <div id="prisonLegalContainer" class="prison-panel"></div>
+        </div>
+        <div class="prison-section">
+          <h3 class="prison-heading">Plano de Fuga</h3>
+          <div id="prisonEscapeContainer" class="prison-panel"></div>
+        </div>
+      </section>
+    </main>
+
+    <nav id="prisonBottomNav" class="prison-nav">
+      <button type="button" class="prison-nav-btn active" data-prison-tab="prisonCellTab">🏛️<span>Cela</span></button>
+      <button type="button" class="prison-nav-btn" data-prison-tab="prisonInmatesTab">👥<span>Bloco</span></button>
+      <button type="button" class="prison-nav-btn" data-prison-tab="prisonCommissaryTab">🛒<span>Cantina</span></button>
+      <button type="button" class="prison-nav-btn" data-prison-tab="prisonJusticeTab">⚖️<span>Justiça</span></button>
     </nav>
   </div>
 
@@ -749,12 +918,14 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script src="data.js?v=20261128_22"></script>
-  <script src="utils.js?v=20261128_22"></script>
-  <script src="avatar.js?v=20261128_22"></script>
-  <script src="economy.js?v=20261128_22"></script>
-  <script src="life.js?v=20261128_22"></script>
-  <script src="setup.js?v=20261128_22"></script>
-  <script src="main.js?v=20261128_22"></script>
+  <script src="data.js?v=20261130_13"></script>
+  <script src="utils.js?v=20261130_13"></script>
+  <script src="avatar.js?v=20261130_13"></script>
+  <script src="economy.js?v=20261130_13"></script>
+  <script src="business.js?v=20261130_13"></script>
+  <script src="life.js?v=20261130_13"></script>
+  <script src="phone.js?v=20261130_13"></script>
+  <script src="setup.js?v=20261130_13"></script>
+  <script src="main.js?v=20261130_13"></script>
 </body>
 </html>

@@ -11,7 +11,25 @@ function saveGame() {
     localStorage.setItem(SAVE_KEY, JSON.stringify(game));
     updateContinuePanel();
   } catch (error) {
-    console.error("Erro ao guardar:", error);
+    console.error("Erro ao guardar (tentativa 1):", error);
+    try {
+      // Reduz históricos antigos para recuperar espaço em localStorage sem perder património/veículos
+      if (Array.isArray(game.events)) game.events = game.events.slice(0, 25);
+      if (Array.isArray(game.financeHistory)) game.financeHistory = game.financeHistory.slice(0, 25);
+      if (Array.isArray(game.localNews)) game.localNews = game.localNews.slice(0, 12);
+      (game.family || []).forEach(f => {
+        if (Array.isArray(f.phoneHistory) && f.phoneHistory.length > 20) {
+          f.phoneHistory = f.phoneHistory.slice(-20);
+        }
+      });
+      localStorage.setItem(SAVE_KEY, JSON.stringify(game));
+      updateContinuePanel();
+    } catch (retryErr) {
+      console.error("Erro crítico ao guardar:", retryErr);
+      if (typeof showToast === "function") {
+        showToast("⚠️ Espaço de gravação cheio no navegador — alguns dados recentes podem não ficar guardados.");
+      }
+    }
   }
 }
 
@@ -50,11 +68,16 @@ function loadGame() {
     loaded.workRosterKey ??= "";
     loaded.workRosterYear ??= loaded.year || new Date().getFullYear();
     loaded.businesses ??= [];
+    loaded.businessGroups ??= [];
     loaded.businessMarket ??= typeof generateBusinessMarket === "function" ? generateBusinessMarket() : [];
     loaded.investments ??= typeof initInvestmentsState === "function" ? initInvestmentsState() : null;
     loaded.sports ??= typeof initSportsState === "function" ? initSportsState() : null;
     loaded.socialMedia ??= typeof initSocialMediaState === "function" ? initSocialMediaState() : null;
+    loaded.phone ??= typeof initPhoneState === "function" ? initPhoneState() : null;
+    loaded.vip ??= null;
+    loaded.player.vipFameBonus ??= 0;
     loaded.pets ??= [];
+    loaded.prison ??= null;
     loaded.will ??= { mode: "equal", favChildId: null };
     loaded.worldMarketEvent ??= null;
     loaded.events ??= [];
@@ -70,24 +93,35 @@ function loadGame() {
     loaded.player.maxAge ??= randomNumber(78, 108);
     loaded.player.orientation ??= "Heterossexual";
     loaded.player.hasHealthInsurance ??= false;
+    loaded.player.childSupportMonthly ??= 0;
     loaded.player.prisonYears ??= 0;
     loaded.player.prisonMonths ??= loaded.player.prisonYears > 0 ? loaded.player.prisonYears * 12 : 0;
     loaded.player.criminalRecord ??= false;
     loaded.player.cleanYears ??= 0;
     loaded.player.jackpotWon ??= false;
+    loaded.player.stress ??= 12;
+    loaded.player.burnout ??= false;
+    loaded.player.weeklyRoutine ??= "balanced";
+    loaded.player.lifeInsurance ??= null;
+    loaded.auctionHouse ??= null;
     loaded.generation ??= 1;
     loaded.month ??= 0;
     loaded.salaryPaidMonthsThisYear ??= 0;
     loaded.advanceMonths ??= getAdvanceMonths();
     loaded.careerOffers ??= [];
     initializeEducation(loaded.player);
+    loaded.vehicles = (Array.isArray(loaded.vehicles) ? loaded.vehicles : []).filter(Boolean);
     loaded.vehicles.forEach(v => {
+      v.id ??= createId("veh");
+      v.type ??= "car";
+      v.name ??= `${v.brand || "Viatura"} ${v.model || ""}`.trim();
       v.originalValue ??= v.value || 10000;
       v.ageMonths ??= 0;
       v.km ??= 0;
       v.condition ??= 90;
-      v.insuranceTier ??= "third_party";
-      v.ipoValidUntilYear ??= (loaded.year || new Date().getFullYear()) + 2;
+      if (!v.insuranceTier || v.insuranceTier === "third_party") v.insuranceTier = "basic";
+      v.monthsSinceInspection ??= 0;
+      v.inspectionDue ??= false;
       v.isClassic ??= ["supercar", "limo", "coupe", "retro_scooter", "cruiser"].includes(v.visual);
     });
     const familyById = new Map();
@@ -160,15 +194,28 @@ function loadGame() {
       b.employees = Array.isArray(b.employees) ? b.employees.map(emp => {
         if (emp && emp.id && familyById.has(emp.id)) {
           const ref = familyById.get(emp.id);
+          if (ref.alive === false) {
+            ref.inCurrentBiz = false;
+            return null;
+          }
           ref.bizId = b.id;
           ref.bizName = b.name;
           ref.inCurrentBiz = true;
           return ref;
         }
-        return emp;
-      }) : [];
+        return emp && emp.alive !== false ? emp : null;
+      }).filter(Boolean) : [];
+      b.staff = Math.max(b.employees.length, b.staff || 0);
+      if (typeof ensureBusinessExpansionState === "function") ensureBusinessExpansionState(b);
+      if (typeof ensureBusinessTreasury === "function") ensureBusinessTreasury(b);
       if (typeof ensureBusinessEmployees === "function") ensureBusinessEmployees(b);
+      if (typeof ensureBusinessInteractiveState === "function") ensureBusinessInteractiveState(b);
     });
+    if (loaded.tax && typeof loaded.tax === "object") {
+      loaded.tax.accountantTier ??= "none";
+      loaded.tax.taxStrategy ??= "legal";
+      loaded.tax.lifestyleTier ??= "comfortable";
+    }
     return loaded;
   } catch (error) {
     return null;
@@ -199,9 +246,16 @@ function updateContinuePanel() {
 }
 
 function showGame() {
-  $("setupScreen").classList.add("hidden");
-  $("deathScreen").classList.add("hidden");
-  $("gameScreen").classList.remove("hidden");
+  $("setupScreen")?.classList.add("hidden");
+  $("deathScreen")?.classList.add("hidden");
+  if (typeof isPlayerInPrison === "function" && isPlayerInPrison()) {
+    $("gameScreen")?.classList.add("hidden");
+    $("prisonScreen")?.classList.remove("hidden");
+    if (typeof renderPrisonReality === "function") renderPrisonReality();
+    return;
+  }
+  $("prisonScreen")?.classList.add("hidden");
+  $("gameScreen")?.classList.remove("hidden");
   showTab("homeTab");
 }
 
@@ -228,6 +282,19 @@ function renderHome() {
       ? "linear-gradient(90deg, #d97706 0%, #f59e0b 100%)"
       : "linear-gradient(90deg, #16a34a 0%, #22c55e 100%)";
   $("happinessBar").style.width = `${player.happiness}%`;
+  const stressVal = clamp(Math.round(Number(player.stress) || 0), 0, 100);
+  if ($("stressValue")) $("stressValue").textContent = `${stressVal}%`;
+  if ($("stressBar")) {
+    $("stressBar").style.width = `${stressVal}%`;
+    $("stressBar").style.background = stressVal >= 75
+      ? "linear-gradient(90deg, #dc2626 0%, #ef4444 100%)"
+      : stressVal >= 45
+        ? "linear-gradient(90deg, #d97706 0%, #f59e0b 100%)"
+        : "linear-gradient(90deg, #0ea5e9 0%, #38bdf8 100%)";
+  }
+  if ($("burnoutBadge")) {
+    $("burnoutBadge").classList.toggle("hidden", !player.burnout);
+  }
   if ($("identityValue")) {
     $("identityValue").textContent = `${player.sex} · ${player.orientation || "Heterossexual"}`;
   }
@@ -242,9 +309,9 @@ function renderHome() {
     }
   }
   $("educationValue").textContent = player.education;
-  $("jobValue").textContent = player.job
-    ? `${player.job}${player.employer ? ` (${player.employer})` : ""}`
-    : "Sem profissão";
+  $("jobValue").textContent = typeof getPlayerProfessionDisplay === "function"
+    ? getPlayerProfessionDisplay(player, "Sem profissão")
+    : (player.job ? `${player.job}${player.employer ? ` (${player.employer})` : ""}` : "Sem profissão");
   $("illnessValue").textContent = player.illness ? player.illness.name : "Nenhuma";
   $("illnessValue").style.color = player.illness ? "var(--danger-color)" : "var(--text-main)";
 
@@ -360,7 +427,9 @@ function renderPatrimony() {
   $("totalWealth").textContent = money(getTotalWealth());
   $("bankBalance").textContent = money(player.bank);
   $("currentBankName").textContent = player.bankAccount ? player.bankAccount.bankName : "Sem conta aberta";
-  $("annualSalary").textContent = money(player.salary);
+  $("annualSalary").textContent = player.salary > 0
+    ? `${money(player.salary)} (~${money(Math.round(player.salary / 12))}/mês)`
+    : money(0);
   $("debtValue").textContent = money(player.debt);
 
   if ($("patrimonyBankMeta")) {
@@ -384,9 +453,27 @@ function renderPatrimony() {
       ? `Carteira: ${money(invVal)} · ${rentedCount} imóveis · ${landCount} terrenos`
       : "Ações, NFTs, Criptos, Imobiliário & Terrenos";
   }
+  if ($("patrimonyAuctionMeta")) {
+    const ah = typeof ensureAuctionHouseState === "function" ? ensureAuctionHouseState() : null;
+    const openLots = ah ? (ah.lots || []).filter(l => l.status === "open").length : 0;
+    $("patrimonyAuctionMeta").textContent = openLots > 0
+      ? `${openLots} lote(s) abertos para licitação em ${game.year}`
+      : "Todos os lotes do ano encerrados · novos no próximo ano";
+  }
+
+  if ($("patrimonyStaffMeta")) {
+    const staffList = typeof ensurePrivateStaffState === "function" ? ensurePrivateStaffState() : (game.privateStaff || []);
+    const monthlyCost = staffList.reduce((acc, s) => acc + Math.round((Number(s.annualSalary) || 0) / 12), 0);
+    $("patrimonyStaffMeta").textContent = staffList.length > 0
+      ? `${staffList.length} ${staffList.length === 1 ? "funcionário ativo" : "funcionários ativos"} · ${money(monthlyCost)}/mês`
+      : "Governanta, mecânico, motoristas, pilotos e capitão";
+  }
 
   renderBankSection();
   renderMyAssets();
+  if (typeof renderPrivateStaffSection === "function") {
+    renderPrivateStaffSection();
+  }
   if (typeof renderInvestmentsSection === "function") {
     renderInvestmentsSection();
   }
@@ -401,10 +488,12 @@ function setCareerJobView(view) {
 
 function renderCareer() {
   const player = game.player;
-  $("careerJob").textContent = player.job
-    ? `${player.job}${player.employer ? ` · ${player.employer}` : ""}`
-    : "Nenhuma";
-  $("careerSalary").textContent = money(player.salary);
+  $("careerJob").textContent = typeof getPlayerProfessionDisplay === "function"
+    ? getPlayerProfessionDisplay(player, "Nenhuma")
+    : (player.job ? `${player.job}${player.employer ? ` · ${player.employer}` : ""}` : "Nenhuma");
+  $("careerSalary").textContent = player.salary > 0
+    ? `${money(player.salary)} (~${money(Math.round(player.salary / 12))}/mês)`
+    : money(0);
   $("careerEducation").textContent = player.education;
 
   if ($("careerEduMeta")) {
@@ -414,14 +503,15 @@ function renderCareer() {
   }
   if ($("careerJobMeta")) {
     $("careerJobMeta").textContent = player.job
-      ? `${player.job} · ${money(player.salary)}/ano`
+      ? `${player.job} · ${money(player.salary)}/ano (~${money(Math.round(player.salary / 12))}/mês)`
       : (player.age < 16 ? "Disponível a partir dos 16 anos" : "Carreiras Básicas e Profissionais");
   }
   if ($("careerBizMeta")) {
     const count = game.businesses.length;
+    const grpCount = (game.businessGroups || []).length;
     $("careerBizMeta").textContent = count > 0
-      ? `${count} ${count === 1 ? "empresa ativa" : "empresas ativas"}`
-      : "Criar, expandir ou vender empresas";
+      ? `${count} ${count === 1 ? "empresa" : "empresas"}${grpCount > 0 ? ` · ${grpCount} ${grpCount === 1 ? "grupo" : "grupos"}` : ""}`
+      : "Criar, comprar e gerir empresas & holdings";
   }
 
   if (!Array.isArray(game.careerOffers) || game.careerOffers.length === 0) {
@@ -460,7 +550,8 @@ function renderCareer() {
             <h4 style="margin-bottom: 6px;">💼 Emprego Atual</h4>
             <div class="info-row"><span>Cargo</span><strong>${escapeHTML(player.job)}</strong></div>
             ${player.employer ? `<div class="info-row"><span>Empresa</span><strong>${escapeHTML(player.employer)}</strong></div>` : ""}
-            <div class="info-row"><span>Salário</span><strong>${money(player.salary)}/ano</strong></div>
+            <div class="info-row"><span>Salário Bruto</span><strong>${money(player.salary)}/ano (~${money(Math.round(player.salary / 12))}/mês)</strong></div>
+            ${typeof computeAnnualIncomeTax === "function" ? `<div class="info-row"><span>Líquido Estimado</span><strong>~${money(Math.round((computeAnnualIncomeTax(player.salary)?.net ?? player.salary) / 12))}/mês</strong></div>` : ""}
             <div class="info-row"><span>Experiência na área</span><strong>${expYears} ${expYears === 1 ? "ano" : "anos"}</strong></div>
             <div class="info-row"><span>Desempenho</span><strong>${player.jobPerformance ?? 50}%</strong></div>
             <div class="button-list" style="margin-top: 10px;">
@@ -561,13 +652,13 @@ function renderCareer() {
           card.innerHTML = `
             <div style="margin-bottom:6px;">
               <strong>${escapeHTML(career.ranks[rankIdx].title)}</strong>
-              <small style="display:block; color:var(--text-muted);">Média em ${escapeHTML(player.country)}: <strong>${money(avgCountry)}/ano</strong> · Exp: ${expYears}a</small>
+              <small style="display:block; color:var(--text-muted);">Média em ${escapeHTML(player.country)}: <strong>${money(avgCountry)}/ano (~${money(Math.round(avgCountry / 12))}/mês)</strong> · Exp: ${expYears}a</small>
               <small style="display:block; color:var(--text-muted);">Progressão: ${career.ranks.map(r => escapeHTML(r.title)).join(" → ")}</small>
             </div>
             <div class="button-list">
               ${offers.map(o => `
                 <button type="button" class="secondary-btn full-width" style="display:flex; justify-content:space-between; align-items:center; gap:8px; text-align:left;" ${o.closedThisYear || blockedByRecord ? "disabled" : ""} data-offer-id="${o.id}">
-                  <span>🏢 <strong>${escapeHTML(o.company)}</strong><small style="display:block; color:var(--text-muted); font-weight:500;">Oferta base: ~${money(o.offeredSalary)}/ano</small></span>
+                  <span>🏢 <strong>${escapeHTML(o.company)}</strong><small style="display:block; color:var(--text-muted); font-weight:500;">Oferta base: ~${money(o.offeredSalary)}/ano (~${money(Math.round(o.offeredSalary / 12))}/mês)</small></span>
                   <span style="font-size:0.82rem; font-weight:700; color:var(--accent-color); white-space:nowrap;">${blockedByRecord ? "🔒 Registo" : o.closedThisYear ? "Encerrada" : "Entrevista ›"}</span>
                 </button>
               `).join("")}
@@ -619,6 +710,24 @@ function renderCareer() {
 
 function renderGame() {
   if (!game) return;
+  if (game.player.alive === false) {
+    $("prisonScreen")?.classList.add("hidden");
+    return;
+  }
+  if (typeof isPlayerInPrison === "function" && isPlayerInPrison()) {
+    $("gameScreen")?.classList.add("hidden");
+    $("setupScreen")?.classList.add("hidden");
+    $("deathScreen")?.classList.add("hidden");
+    $("prisonScreen")?.classList.remove("hidden");
+    if (typeof renderPrisonReality === "function") renderPrisonReality();
+    return;
+  }
+  if ($("prisonScreen") && !$("prisonScreen").classList.contains("hidden")) {
+    $("prisonScreen").classList.add("hidden");
+    if ($("setupScreen")?.classList.contains("hidden") && $("deathScreen")?.classList.contains("hidden")) {
+      $("gameScreen")?.classList.remove("hidden");
+    }
+  }
   renderHome();
   renderPatrimony();
   renderCareer();
@@ -650,15 +759,6 @@ function renderGame() {
   if (typeof renderSportsSection === "function" && !$("sportsSectionContent")?.classList.contains("hidden")) {
     renderSportsSection();
   }
-  if ($("socialMediaActivityMeta")) {
-    const sm = typeof ensureSocialMediaState === "function" ? ensureSocialMediaState() : null;
-    $("socialMediaActivityMeta").textContent = sm && sm.active
-      ? `${sm.handle} · ${sm.followers.toLocaleString("pt-PT")} seg. · Fama ${Math.round(sm.fame)}%`
-      : "InstaStar: publicações, viralidade e patrocínios";
-  }
-  if (typeof renderSocialMediaSection === "function" && !$("socialMediaSectionContent")?.classList.contains("hidden")) {
-    renderSocialMediaSection();
-  }
   if ($("petsActivityMeta")) {
     const pets = Array.isArray(game.pets) ? game.pets : [];
     $("petsActivityMeta").textContent = pets.length > 0
@@ -668,10 +768,40 @@ function renderGame() {
   if (typeof renderPetsSection === "function" && !$("petsSectionContent")?.classList.contains("hidden")) {
     renderPetsSection();
   }
+  if ($("mentalHealthActivityMeta") && game?.player) {
+    const st = clamp(Math.round(Number(game.player.stress) || 0), 0, 100);
+    const rt = game.player.weeklyRoutine === "hustle" ? "Alta Perf." : game.player.weeklyRoutine === "relaxed" ? "Tranquila" : "Equilibrada";
+    $("mentalHealthActivityMeta").textContent = game.player.burnout
+      ? `🔥 EM BURNOUT (${st}% stress) · Precisas de descansar!`
+      : `Stress ${st}% · Rotina ${rt} · Psicólogo & Spa`;
+  }
+  if (typeof renderPhoneOS === "function" && !$("phoneTab")?.classList.contains("hidden")) {
+    renderPhoneOS();
+  }
+  const phoneNavBtn = document.querySelector('#bottomNav [data-tab="phoneTab"]');
+  if (phoneNavBtn && typeof getPhoneBusinessAlerts === "function") {
+    const alerts = getPhoneBusinessAlerts();
+    const urgentCount = alerts.totalUrgent;
+    let dot = phoneNavBtn.querySelector(".nav-phone-dot");
+    if (urgentCount > 0 && game.player.age >= 8) {
+      if (!dot) {
+        dot = document.createElement("span");
+        dot.className = "nav-phone-dot";
+        phoneNavBtn.style.position = "relative";
+        phoneNavBtn.appendChild(dot);
+      }
+      dot.textContent = urgentCount > 9 ? "9+" : String(urgentCount);
+    } else if (dot) {
+      dot.remove();
+    }
+  }
+  if (typeof renderActiveBusinessConsole === "function" && !$("subBusinessDetail")?.classList.contains("hidden")) {
+    renderActiveBusinessConsole();
+  }
   if ($("willStatusMeta")) {
     const wMode = game.will?.mode || "equal";
-    const modeTxt = wMode === "favorite" ? "Herdeiro principal (80%)"
-      : wMode === "spouse" ? "Prioridade ao cônjuge (70%)"
+    const modeTxt = wMode === "single" ? "Herdeiro único (100%)"
+      : wMode === "spouse_half" ? "50% Cônjuge + 50% Filhos"
         : wMode === "charity" ? "Doação a caridade (100%)"
           : "Partilha igual pelos filhos";
     $("willStatusMeta").textContent = modeTxt;
@@ -681,29 +811,69 @@ function renderGame() {
   if ($("footballActivityMeta")) $("footballActivityMeta").textContent = `Torcida, convívio e amizades · ${money(25)}`;
   if ($("vacationActivityMeta")) $("vacationActivityMeta").textContent = "Escolher destino, alojamento e companhia";
   if ($("lotteryActivityMeta")) $("lotteryActivityMeta").textContent = `Tentar a sorte no Euromilhões · ${money(25)}`;
+
+  if (typeof getPlayerVipAccessStatus === "function") {
+    const vipSt = getPlayerVipAccessStatus();
+    const vipMsg = game.player.age < 18
+      ? "Disponível a partir dos 18 anos"
+      : vipSt.hasAccess
+        ? `${vipSt.reason} · Fama ${vipSt.fame}%`
+        : `Fama ${vipSt.fame}% · Acesso por património, fama, luxo ou Passe VIP`;
+    if ($("vipClubActivityMeta")) $("vipClubActivityMeta").textContent = vipMsg;
+    if ($("vipClubPeopleMeta")) $("vipClubPeopleMeta").textContent = vipMsg;
+  }
+  if ($("adoptionStatusMeta")) {
+    if (game.player.age < 21) {
+      $("adoptionStatusMeta").textContent = "Disponível a partir dos 21 anos";
+    } else if (game.player.criminalRecord) {
+      $("adoptionStatusMeta").textContent = "Requer registo criminal limpo";
+    } else {
+      const partner = (game.family || []).find(f => f.alive !== false && ["Namorado", "Namorada", "Marido", "Esposa"].includes(f.relation));
+      $("adoptionStatusMeta").textContent = partner
+        ? `Adotar em conjunto com ${partner.name} ou individualmente`
+        : "Adotar uma criança (singular · 21+)";
+    }
+  }
 }
 
 function resetCareerHub() {
   careerJobView = "menu";
   $("careerHub")?.classList.remove("hidden");
-  ["subSchool", "subJob", "subBusiness"].forEach(id => $(id)?.classList.add("hidden"));
+  ["subSchool", "subJob", "subBusiness", "subBusinessDetail"].forEach(id => $(id)?.classList.add("hidden"));
 }
 
 function openCareerSub(subId) {
   if (subId === "subJob") careerJobView = "menu";
   $("careerHub")?.classList.add("hidden");
-  ["subSchool", "subJob", "subBusiness"].forEach(id => $(id)?.classList.toggle("hidden", id !== subId));
+  ["subSchool", "subJob", "subBusiness", "subBusinessDetail"].forEach(id => $(id)?.classList.toggle("hidden", id !== subId));
   if (subId === "subJob") renderCareer();
+  if (subId === "subBusiness") renderBusinesses();
+  if (subId === "subBusinessDetail" && typeof renderActiveBusinessConsole === "function") renderActiveBusinessConsole();
 }
 
 function resetPatrimonyHub() {
   $("patrimonyHub")?.classList.remove("hidden");
-  ["subBank", "subMyAssets", "shopHousing", "shopVehicles", "subInvestments"].forEach(id => $(id)?.classList.add("hidden"));
+  ["subBank", "subMyAssets", "shopHousing", "shopVehicles", "subPrivateStaff", "subInvestments"].forEach(id => $(id)?.classList.add("hidden"));
 }
 
 function openPatrimonySub(subId) {
   $("patrimonyHub")?.classList.add("hidden");
-  ["subBank", "subMyAssets", "shopHousing", "shopVehicles", "subInvestments"].forEach(id => $(id)?.classList.toggle("hidden", id !== subId));
+  ["subBank", "subMyAssets", "shopHousing", "shopVehicles", "subPrivateStaff", "subInvestments"].forEach(id => $(id)?.classList.toggle("hidden", id !== subId));
+  if (subId === "subBank" && typeof renderBankSection === "function") {
+    renderBankSection();
+  }
+  if (subId === "subMyAssets" && typeof renderMyAssets === "function") {
+    renderMyAssets();
+  }
+  if (subId === "shopHousing" && typeof renderHousingSection === "function") {
+    renderHousingSection();
+  }
+  if (subId === "shopVehicles" && typeof renderVehiclesSection === "function") {
+    renderVehiclesSection();
+  }
+  if (subId === "subPrivateStaff" && typeof renderPrivateStaffSection === "function") {
+    renderPrivateStaffSection();
+  }
   if (subId === "subInvestments" && typeof renderInvestmentsSection === "function") {
     renderInvestmentsSection();
   }
@@ -725,6 +895,9 @@ function showTab(tabId) {
   if (target) target.classList.remove("hidden");
   document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabId));
 
+  if (tabId === "phoneTab" && typeof renderPhoneOS === "function") {
+    renderPhoneOS();
+  }
   if (tabId === "careerTab") resetCareerHub();
   if (tabId === "patrimonyTab") resetPatrimonyHub();
   if (tabId === "peopleTab") resetPeopleHub();
@@ -760,8 +933,13 @@ function boot() {
     updateSetupFamilyUI();
   });
 
-  $("casualIntimacyBtn")?.addEventListener("click", openSparkDatingApp);
   $("goToSocialVenuesBtn")?.addEventListener("click", () => showTab("activitiesTab"));
+  $("openVipClubPeopleBtn")?.addEventListener("click", () => {
+    if (typeof openVipClubModal === "function") openVipClubModal();
+  });
+  $("openAdoptionCenterBtn")?.addEventListener("click", () => {
+    if (typeof openAdoptionCenterModal === "function") openAdoptionCenterModal(null);
+  });
   $("pastRelationsBtn")?.addEventListener("click", openPastModal);
 
   $("sportsActivityBtn")?.addEventListener("click", () => {
@@ -769,12 +947,6 @@ function boot() {
   });
   $("closeSportsBtn")?.addEventListener("click", () => {
     if (typeof setSportsOpen === "function") setSportsOpen(false);
-  });
-  $("socialMediaActivityBtn")?.addEventListener("click", () => {
-    if (typeof setSocialMediaOpen === "function") setSocialMediaOpen(true);
-  });
-  $("closeSocialMediaBtn")?.addEventListener("click", () => {
-    if (typeof setSocialMediaOpen === "function") setSocialMediaOpen(false);
   });
   $("petsActivityBtn")?.addEventListener("click", () => {
     if (typeof setPetsOpen === "function") setPetsOpen(true);
@@ -785,6 +957,9 @@ function boot() {
   $("barActivityBtn")?.addEventListener("click", () => visitSocialVenue("bar"));
   $("clubActivityBtn")?.addEventListener("click", () => visitSocialVenue("club"));
   $("footballActivityBtn")?.addEventListener("click", () => visitSocialVenue("football"));
+  $("vipClubActivityBtn")?.addEventListener("click", () => {
+    if (typeof openVipClubModal === "function") openVipClubModal();
+  });
   $("vacationActivityBtn")?.addEventListener("click", () => doLifestyleActivity("vacation"));
   $("lotteryActivityBtn")?.addEventListener("click", () => doLifestyleActivity("lottery"));
   $("immigrationActivityBtn")?.addEventListener("click", () => {
@@ -794,6 +969,12 @@ function boot() {
 
   $("openMedicalCenterBtn")?.addEventListener("click", () => setMedicalCenterOpen(true));
   $("closeMedicalCenterBtn")?.addEventListener("click", () => setMedicalCenterOpen(false));
+  $("mentalHealthActivityBtn")?.addEventListener("click", () => {
+    if (typeof openMentalHealthModal === "function") openMentalHealthModal();
+  });
+  $("openAuctionHouseBtn")?.addEventListener("click", () => {
+    if (typeof openAuctionHouseModal === "function") openAuctionHouseModal();
+  });
   $("toggleHealthInsuranceBtn")?.addEventListener("click", toggleHealthInsurance);
   $("openTrophiesActivityBtn")?.addEventListener("click", openAchievementsModal);
   $("settingsBtn")?.addEventListener("click", openSettingsModal);
@@ -834,10 +1015,19 @@ function boot() {
   });
   $("deleteSaveBtn")?.addEventListener("click", deleteSave);
   $("advanceYearBtn").addEventListener("click", advanceYear);
+  $("prisonAdvanceBtn")?.addEventListener("click", advanceYear);
+  $("prisonSettingsBtn")?.addEventListener("click", openSettingsModal);
 
   $("bottomNav").addEventListener("click", e => {
     const btn = e.target.closest(".nav-btn");
     if (btn && btn.dataset.tab) showTab(btn.dataset.tab);
+  });
+
+  $("prisonBottomNav")?.addEventListener("click", e => {
+    const btn = e.target.closest(".prison-nav-btn");
+    if (btn && btn.dataset.prisonTab && typeof showPrisonTab === "function") {
+      showPrisonTab(btn.dataset.prisonTab);
+    }
   });
 
   initSetupGeography();

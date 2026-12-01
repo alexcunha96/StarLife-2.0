@@ -102,13 +102,14 @@ function startGame() {
     originCity: city,
     avatarCustom,
     age: 0, alive: true,
-    health: 100, happiness: 80,
+    health: 100, happiness: 80, stress: 10, burnout: false, weeklyRoutine: "balanced", lifeInsurance: null,
     education: "Sem escolaridade", educationLevel: 0, secondaryArea: null,
     job: "", salary: 0, bank: 1000, debt: 0, personalDebt: 0, expenses: 0,
-    licenses: { carB: false, bikeAM: false, bikeA1: false, bikeA2: false, bikeA: false },
+    licenses: { carB: false, bikeAM: false, bikeA1: false, bikeA2: false, bikeA: false, boat: false, helicopter: false, plane: false },
     bankAccount: null, activeRental: null,
     illness: null,
     hasHealthInsurance: false,
+    childSupportMonthly: 0,
     prisonYears: 0,
     prisonMonths: 0,
     criminalRecord: false,
@@ -123,12 +124,15 @@ function startGame() {
     workRoster: [], workRosterKey: "", workRosterYear: new Date().getFullYear(),
     events: [], financeHistory: [], localNews: [],
     properties: [], landPlots: [], intlRealEstateListings: {}, landMarket: {}, realEstateUi: null,
-    marketListings: [], businesses: [], businessMarket: [], vehicles: [],
+    marketListings: [], businesses: [], businessGroups: [], businessMarket: [], vehicles: [],
     vehicleMarket: null, vehicleUi: { tab: "new_cars" },
+    privateStaff: [],
     investments: typeof initInvestmentsState === "function" ? initInvestmentsState() : null,
     sports: typeof initSportsState === "function" ? initSportsState() : null,
     socialMedia: typeof initSocialMediaState === "function" ? initSocialMediaState() : null,
+    phone: typeof initPhoneState === "function" ? initPhoneState() : null,
     pets: [],
+    prison: null,
     will: { mode: "equal", favChildId: null },
     worldMarketEvent: null,
     generation: 1,
@@ -138,6 +142,7 @@ function startGame() {
     advanceMonths: getAdvanceMonths(),
     started: true
   };
+  if (typeof activeBusinessConsoleId !== "undefined") activeBusinessConsoleId = null;
 
   initializeEducation(player);
   if (typeof ensureSchoolRoster === "function") ensureSchoolRoster();
@@ -166,14 +171,20 @@ function startGame() {
     game.family = [mother, father, ...manualFamily];
   }
 
+  if (typeof ensureParentsWealthInitialized === "function") {
+    ensureParentsWealthInitialized();
+  }
+
   saveGame();
   showGame();
   renderGame();
 }
 
 function showSetup() {
-  $("gameScreen").classList.add("hidden");
-  $("setupScreen").classList.remove("hidden");
+  $("gameScreen")?.classList.add("hidden");
+  $("prisonScreen")?.classList.add("hidden");
+  $("deathScreen")?.classList.add("hidden");
+  $("setupScreen")?.classList.remove("hidden");
   updateContinuePanel();
 }
 

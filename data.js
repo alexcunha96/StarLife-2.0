@@ -245,11 +245,14 @@ const propertyTemplates = [
 ];
 
 const licenseRules = {
-  bikeAM: { name: "Carta AM (Ciclomotores até 50cc)", minAge: 16, cost: 250 },
-  bikeA1: { name: "Carta A1 (Motos até 125cc / 11kW)", minAge: 16, cost: 380 },
-  bikeA2: { name: "Carta A2 (Motos até 35kW)", minAge: 18, cost: 500 },
-  bikeA:  { name: "Carta A (Motos Pesadas)", minAge: 24, cost: 650 },
-  carB:   { name: "Carta B (Carros Ligeiros)", minAge: 18, cost: 650 }
+  bikeAM:     { name: "Carta AM (Ciclomotores até 50cc)", minAge: 16, cost: 250 },
+  bikeA1:     { name: "Carta A1 (Motos até 125cc / 11kW)", minAge: 16, cost: 380 },
+  bikeA2:     { name: "Carta A2 (Motos até 35kW)", minAge: 18, cost: 500 },
+  bikeA:      { name: "Carta A (Motos Pesadas)", minAge: 24, cost: 650 },
+  carB:       { name: "Carta B (Carros Ligeiros)", minAge: 18, cost: 650 },
+  boat:       { name: "Carta de Patrão / Marinheiro (Barcos & Iates)", minAge: 18, cost: 1850 },
+  helicopter: { name: "Carta de Piloto de Helicóptero (PPL-H)", minAge: 18, cost: 14500 },
+  plane:      { name: "Carta de Piloto de Avião (PPL-A)", minAge: 18, cost: 18500 }
 };
 
 const VEHICLE_COLOR_LABELS = {
@@ -302,16 +305,21 @@ const availableCars = [
   { id: "car_aston_vantage", name: "Vantage V8", brand: "Aston Martin", visual: "aston_vantage", color: "#047857", colorName: "Verde Racing", extraColors: ["yellow", "orange", "blue", "purple"], price: 168000, annualCost: 4200, reqLicense: "carB", category: "Grand Tourer", tier: "luxury" },
   { id: "car_audi_r8", name: "R8 V10 Performance", brand: "Audi", visual: "audi_r8", color: "#f8fafc", colorName: "Branco Suzuka", extraColors: [], price: 185000, annualCost: 4600, reqLicense: "carB", category: "Supercarro V10", tier: "luxury" },
   { id: "car_mercedes_g63", name: "AMG G63", brand: "Mercedes-AMG", visual: "mercedes_g63", color: "#0f172a", colorName: "Preto Obsidiana Mate", extraColors: [], price: 196000, annualCost: 4800, reqLicense: "carB", category: "SUV Blindado Luxo", tier: "luxury" },
-  { id: "car_bentley_gt", name: "Continental GT", brand: "Bentley", visual: "bentley_gt", color: "#581c2c", colorName: "Vinho Borgonha", extraColors: [], price: 235000, annualCost: 5600, reqLicense: "carB", category: "Grand Tourer Luxo", tier: "luxury" },
+  { id: "car_bentley_gt", name: "Continental GT", brand: "Bentley", visual: "bentley_gt", color: "#581c2c", colorName: "Vinho Borgonha", extraColors: [], price: 235000, annualCost: 5600, reqLicense: "carB", category: "Grand Tourer Luxo", tier: "luxury", chauffeurSpec: true },
+  { id: "car_lincoln_limo", name: "Town Car Stretch Limousine", brand: "Lincoln", visual: "limo_stretch", color: "#0f172a", colorName: "Preto Gala", extraColors: [], price: 165000, annualCost: 4800, reqLicense: "carB", category: "Limousine VIP", tier: "luxury", chauffeurSpec: true },
+  { id: "car_maybach_s680", name: "Maybach S 680 V12", brand: "Mercedes-Maybach", visual: "maybach_s680", color: "#1e293b", colorName: "Obsidiana & Prata", extraColors: [], price: 248000, annualCost: 6200, reqLicense: "carB", category: "Berlina Chauffeur", tier: "exotic", chauffeurSpec: true },
 
-  // Exóticos / Supercarros / Hipercarros
+  // Exóticos / Supercarros / Hipercarros / Limousines & Rolls-Royce
   { id: "car_maserati_mc20", name: "MC20", brand: "Maserati", visual: "maserati_mc20", color: "#f8fafc", colorName: "Branco Audace", extraColors: [], price: 245000, annualCost: 6200, reqLicense: "carB", category: "Supercarro Italiano", tier: "exotic" },
   { id: "car_lambo_urus", name: "Urus Performante", brand: "Lamborghini", visual: "lambo_urus", color: "#f97316", colorName: "Laranja Borealis", extraColors: ["red", "yellow", "blue"], price: 265000, annualCost: 6400, reqLicense: "carB", category: "Super SUV Exótico", tier: "exotic" },
   { id: "car_ferrari_f8", name: "F8 Tributo", brand: "Ferrari", visual: "ferrari_f8", color: "#dc2626", colorName: "Vermelho Corsa", extraColors: ["yellow", "blue", "green"], price: 278000, annualCost: 6900, reqLicense: "carB", category: "Supercarro", tier: "exotic" },
   { id: "car_lambo_huracan", name: "Huracán EVO", brand: "Lamborghini", visual: "lambo_huracan", color: "#65a30d", colorName: "Verde Mantis", extraColors: ["yellow", "orange", "blue", "purple"], price: 285000, annualCost: 7100, reqLicense: "carB", category: "Supercarro V10", tier: "exotic" },
   { id: "car_mclaren_720s", name: "720S", brand: "McLaren", visual: "mclaren_720s", color: "#f97316", colorName: "Laranja Papaya", extraColors: ["red", "yellow", "blue"], price: 315000, annualCost: 7600, reqLicense: "carB", category: "Supercarro Britânico", tier: "exotic" },
   { id: "car_ferrari_812", name: "812 Superfast", brand: "Ferrari", visual: "ferrari_812", color: "#eab308", colorName: "Amarelo Modena", extraColors: ["red", "blue", "green"], price: 365000, annualCost: 8500, reqLicense: "carB", category: "Supercarro V12", tier: "exotic" },
-  { id: "car_rolls_phantom", name: "Phantom", brand: "Rolls-Royce", visual: "rolls_phantom", color: "#1e1b4b", colorName: "Azul Meia-Noite", extraColors: [], price: 465000, annualCost: 9800, reqLicense: "carB", category: "Luxo Presidencial", tier: "exotic" },
+  { id: "car_rolls_ghost", name: "Ghost Extended", brand: "Rolls-Royce", visual: "rolls_phantom", color: "#334155", colorName: "Cinzento Gunmetal", extraColors: [], price: 385000, annualCost: 8900, reqLicense: "carB", category: "Limousine Executiva", tier: "exotic", chauffeurSpec: true },
+  { id: "car_rolls_cullinan", name: "Cullinan Black Badge", brand: "Rolls-Royce", visual: "rolls_phantom", color: "#0f172a", colorName: "Preto Diamante", extraColors: [], price: 425000, annualCost: 9400, reqLicense: "carB", category: "SUV Chauffeur Luxo", tier: "exotic", chauffeurSpec: true },
+  { id: "car_rolls_phantom", name: "Phantom", brand: "Rolls-Royce", visual: "rolls_phantom", color: "#1e1b4b", colorName: "Azul Meia-Noite", extraColors: [], price: 465000, annualCost: 9800, reqLicense: "carB", category: "Luxo Presidencial", tier: "exotic", chauffeurSpec: true },
+  { id: "car_maybach_pullman", name: "Maybach Pullman Limousine", brand: "Mercedes-Maybach", visual: "limo_pullman", color: "#0f172a", colorName: "Preto Presidencial", extraColors: [], price: 620000, annualCost: 12800, reqLicense: "carB", category: "Limousine Presidencial", tier: "exotic", chauffeurSpec: true },
   { id: "car_ferrari_sf90", name: "SF90 Stradale", brand: "Ferrari", visual: "ferrari_sf90", color: "#dc2626", colorName: "Vermelho Corsa", extraColors: ["yellow", "blue", "green"], price: 510000, annualCost: 11200, reqLicense: "carB", category: "Hipercarro Híbrido", tier: "exotic" },
   { id: "car_lambo_aventador", name: "Aventador SVJ", brand: "Lamborghini", visual: "lambo_aventador", color: "#facc15", colorName: "Amarelo Giallo", extraColors: ["red", "blue", "green"], price: 560000, annualCost: 12400, reqLicense: "carB", category: "Supercarro V12", tier: "exotic" },
   { id: "car_pagani_huayra", name: "Huayra Carbon", brand: "Pagani", visual: "pagani_huayra", color: "#94a3b8", colorName: "Prata Carbono", extraColors: [], price: 1850000, annualCost: 26000, reqLicense: "carB", category: "Hipercarro Artesanal", tier: "exotic" },
@@ -355,10 +363,112 @@ const availableBikes = [
   { id: "bike_kawasaki_h2r", name: "Ninja H2R", brand: "Kawasaki", visual: "kawasaki_h2r", color: "#0f172a", colorName: "Carbono Espelhado & Verde", extraColors: [], cc: "998cc Supercharged", price: 58000, annualCost: 3100, reqLicense: "bikeA", category: "Hipermota Compressor", tier: "exotic" }
 ];
 
+const availableAviation = [
+  { id: "heli_robinson_r44", name: "R44 Raven II", brand: "Robinson", type: "helicopter", visual: "heli_light", color: "#0284c7", colorName: "Azul Céu & Prata", price: 520000, annualCost: 24000, reqLicense: "helicopter", category: "Helicóptero Ligeiro (4 lug.)", tier: "luxury" },
+  { id: "heli_airbus_h130", name: "H130 VIP", brand: "Airbus Helicopters", type: "helicopter", visual: "heli_exec", color: "#1e293b", colorName: "Antracite & Ouro", price: 2900000, annualCost: 95000, reqLicense: "helicopter", category: "Helicóptero Executivo (7 lug.)", tier: "exotic" },
+  { id: "heli_leonardo_aw139", name: "AW139 Presidential", brand: "Leonardo", type: "helicopter", visual: "heli_vip", color: "#1e1b4b", colorName: "Obsidiana & Ouro", price: 11500000, annualCost: 290000, reqLicense: "helicopter", category: "Helicóptero Biturbina VIP", tier: "exotic" },
+  { id: "jet_cirrus_sr22", name: "Vision Jet SF50", brand: "Cirrus Aircraft", type: "plane", visual: "plane_prop", color: "#dc2626", colorName: "Branco Pérola & Borgonha", price: 1450000, annualCost: 52000, reqLicense: "plane", category: "Jato Pessoal Ligeiro (6 lug.)", tier: "luxury" },
+  { id: "jet_cessna_cj4", name: "Citation CJ4 Gen2", brand: "Cessna", type: "plane", visual: "jet_light", color: "#f8fafc", colorName: "Branco Pérola & Azul", price: 9800000, annualCost: 280000, reqLicense: "plane", category: "Jato Executivo (9 lug.)", tier: "exotic" },
+  { id: "jet_gulfstream_g650", name: "G650ER Ultra-Long", brand: "Gulfstream", type: "plane", visual: "jet_heavy", color: "#e2e8f0", colorName: "Branco Pérola & Ouro", price: 58000000, annualCost: 1250000, reqLicense: "plane", category: "Jato Privado Intercontinental", tier: "exotic" }
+];
+
+const availableBoats = [
+  { id: "boat_bayliner_vr6", name: "VR6 Sport Cruiser", brand: "Bayliner", type: "boat", visual: "boat_sport", color: "#0ea5e9", colorName: "Branco & Azul Mar", price: 68000, annualCost: 4200, reqLicense: "boat", category: "Lancha / Cruzeiro Desportivo (8m)", tier: "mid" },
+  { id: "boat_beneteau_46", name: "Oceanis 46.1", brand: "Beneteau", type: "boat", visual: "boat_sail", color: "#f8fafc", colorName: "Branco Náutico & Teca", price: 340000, annualCost: 16500, reqLicense: "boat", category: "Veleiro de Cruzeiro (14m)", tier: "luxury" },
+  { id: "boat_azimut_68", name: "68 Flybridge", brand: "Azimut Yachts", type: "boat", visual: "boat_yacht", color: "#334155", colorName: "Azul Oceano & Branco", price: 2450000, annualCost: 115000, reqLicense: "boat", category: "Iate de Luxo (21m)", tier: "exotic" },
+  { id: "boat_sunseeker_100", name: "100 Yacht", brand: "Sunseeker", type: "boat", visual: "boat_superyacht", color: "#0f172a", colorName: "Marinho & Branco Pérola", price: 11800000, annualCost: 420000, reqLicense: "boat", category: "Super-Iate Privado (30m)", tier: "exotic" },
+  { id: "boat_lurssen_75", name: "75m Megayacht", brand: "Lürssen", type: "boat", visual: "boat_mega", color: "#1e3a8a", colorName: "Azul Real & Teca", price: 68000000, annualCost: 2100000, reqLicense: "boat", category: "Megaiate Oceânico VIP", tier: "exotic" }
+];
+
+const PRIVATE_STAFF_ROLES = [
+  {
+    id: "housekeeper",
+    icon: "🏡",
+    label: "Governanta Privada",
+    hireFee: 1800,
+    annualSalary: 21600,
+    maxCount: 3,
+    canAssignVehicle: false,
+    canAssignFamily: false,
+    desc: "Gere toda a tua residência: limpeza, manutenção preventiva, conforto diário (+felicidade e -stress) e resolve problemas domésticos."
+  },
+  {
+    id: "mechanic",
+    icon: "🔧",
+    label: "Mecânico Privado",
+    hireFee: 2400,
+    annualSalary: 28800,
+    maxCount: 2,
+    canAssignVehicle: false,
+    canAssignFamily: false,
+    desc: "Deixa todos os teus carros, motas, jatos, helicópteros e barcos sempre impecáveis (98–100%), com inspeção IPO em dia e sem avarias."
+  },
+  {
+    id: "chauffeur",
+    icon: "🎩",
+    label: "Motorista Privado (Chauffeur)",
+    hireFee: 2000,
+    annualSalary: 26400,
+    maxCount: 8,
+    canAssignVehicle: true,
+    vehicleTypes: ["car"],
+    canAssignFamily: true,
+    desc: "Conduz Limousines, Rolls-Royce, Maybach ou qualquer carro da garagem para ti ou dedicado a um familiar à tua escolha."
+  },
+  {
+    id: "jet_pilot",
+    icon: "✈️",
+    label: "Piloto de Avião / Jato Privado",
+    hireFee: 6500,
+    annualSalary: 68000,
+    maxCount: 4,
+    canAssignVehicle: true,
+    vehicleTypes: ["plane"],
+    canAssignFamily: false,
+    desc: "Pilota os teus jatos e aviões privados em viagens VIP, permitindo comprar e voar mesmo sem teres Carta de Piloto de Avião."
+  },
+  {
+    id: "heli_pilot",
+    icon: "🚁",
+    label: "Piloto de Helicóptero Privado",
+    hireFee: 4800,
+    annualSalary: 54000,
+    maxCount: 4,
+    canAssignVehicle: true,
+    vehicleTypes: ["helicopter"],
+    canAssignFamily: false,
+    desc: "Opera os teus helicópteros executivos para voos rápidos sem trânsito, mesmo sem teres Carta de Piloto de Helicóptero."
+  },
+  {
+    id: "captain",
+    icon: "⚓",
+    label: "Comandante / Capitão de Barco",
+    hireFee: 4200,
+    annualSalary: 48000,
+    maxCount: 4,
+    canAssignVehicle: true,
+    vehicleTypes: ["boat"],
+    canAssignFamily: false,
+    desc: "Comanda os teus barcos, veleiros e super-iates em alto-mar, permitindo comprar e navegar mesmo sem Carta de Patrão."
+  }
+];
+
 function getVehicleColorOptions(type, vehicleTpl) {
   if (!vehicleTpl) return [];
+  const mediaBucket = typeof REALISTIC_VEHICLE_MEDIA !== "undefined"
+    ? (REALISTIC_VEHICLE_MEDIA[type] || REALISTIC_VEHICLE_MEDIA.car)
+    : null;
+  const mediaEntry = mediaBucket && mediaBucket[vehicleTpl.visual];
+  if (type === "plane" || type === "helicopter" || type === "boat" || (mediaEntry && (!vehicleTpl.extraColors || vehicleTpl.extraColors.length === 0))) {
+    return [{
+      id: "base",
+      name: vehicleTpl.colorName || "Cor de Fábrica",
+      hex: vehicleTpl.color || "#3b82f6",
+      src: mediaEntry ? mediaEntry.src : null
+    }];
+  }
   const prefix = type === "bike" ? "bike_" : "car_";
-  const baseSrc = `src/assets/images/vehicles/${prefix}${vehicleTpl.visual}.jpg`;
+  const baseSrc = mediaEntry ? mediaEntry.src : `src/assets/images/vehicles/${prefix}${vehicleTpl.visual}.jpg`;
   const list = [
     {
       id: "base",
@@ -475,293 +585,293 @@ const CAREER_COMPANIES = {
 const CAREER_CATALOG = [
   // CARREIRAS BÁSICAS (Sem necessidade de curso superior)
   {
-    id: "retalho", category: "basic", area: "retalho", requiredArea: null, minEdu: 0, baseSalary: 12500,
+    id: "retalho", category: "basic", area: "retalho", requiredArea: null, minEdu: 0, baseSalary: 12000,
     ranks: [
       { title: "Empregado/a de Loja", mult: 1.0 },
-      { title: "Subchefe de Loja", mult: 1.28 },
-      { title: "Gerente de Loja", mult: 1.62 },
-      { title: "Diretor/a de Retalho", mult: 2.10 }
+      { title: "Subchefe de Loja", mult: 1.32 },
+      { title: "Gerente de Loja", mult: 1.85 },
+      { title: "Diretor/a de Retalho", mult: 2.85 }
     ]
   },
   {
-    id: "logistica", category: "basic", area: "logistica", requiredArea: null, minEdu: 0, baseSalary: 13500,
+    id: "logistica", category: "basic", area: "logistica", requiredArea: null, minEdu: 0, baseSalary: 13200,
     ranks: [
       { title: "Estafeta / Distribuidor/a", mult: 1.0 },
-      { title: "Operador/a de Logística", mult: 1.25 },
-      { title: "Coordenador/a de Frota", mult: 1.58 },
-      { title: "Diretor/a de Operações", mult: 2.05 }
+      { title: "Operador/a de Logística", mult: 1.30 },
+      { title: "Coordenador/a de Frota", mult: 1.82 },
+      { title: "Diretor/a de Operações", mult: 2.75 }
     ]
   },
   {
-    id: "hotelaria", category: "basic", area: "hotelaria", requiredArea: null, minEdu: 0, baseSalary: 13000,
+    id: "hotelaria", category: "basic", area: "hotelaria", requiredArea: null, minEdu: 0, baseSalary: 12600,
     ranks: [
       { title: "Empregado/a de Mesa", mult: 1.0 },
-      { title: "Chefe de Sala", mult: 1.28 },
-      { title: "Gerente de Restauração", mult: 1.65 },
-      { title: "Diretor/a de Hotelaria", mult: 2.15 }
+      { title: "Chefe de Sala", mult: 1.35 },
+      { title: "Gerente de Restauração", mult: 1.90 },
+      { title: "Diretor/a de Hotelaria", mult: 2.95 }
     ]
   },
   {
     id: "construcao", category: "basic", area: "construcao", requiredArea: null, minEdu: 0, baseSalary: 15000,
     ranks: [
       { title: "Operador/a de Obra", mult: 1.0 },
-      { title: "Oficial Especializado/a", mult: 1.30 },
-      { title: "Mestre de Obras", mult: 1.68 },
-      { title: "Diretor/a de Produção", mult: 2.15 }
+      { title: "Oficial Especializado/a", mult: 1.35 },
+      { title: "Mestre de Obras", mult: 1.85 },
+      { title: "Diretor/a de Produção", mult: 2.75 }
     ]
   },
   {
-    id: "administracao", category: "basic", area: "administracao", requiredArea: null, minEdu: 1, baseSalary: 16000,
+    id: "administracao", category: "basic", area: "administracao", requiredArea: null, minEdu: 1, baseSalary: 14400,
     ranks: [
       { title: "Assistente Administrativo/a", mult: 1.0 },
-      { title: "Técnico/a Administrativo/a", mult: 1.28 },
-      { title: "Chefe de Secretaria", mult: 1.60 },
-      { title: "Coordenador/a Administrativo/a", mult: 2.02 }
+      { title: "Técnico/a Administrativo/a", mult: 1.32 },
+      { title: "Chefe de Secretaria", mult: 1.78 },
+      { title: "Coordenador/a Administrativo/a", mult: 2.50 }
     ]
   },
   {
-    id: "comercial", category: "basic", area: "comercial", requiredArea: null, minEdu: 2, baseSalary: 18500,
+    id: "comercial", category: "basic", area: "comercial", requiredArea: null, minEdu: 2, baseSalary: 16200,
     ranks: [
       { title: "Técnico/a de Atendimento", mult: 1.0 },
-      { title: "Gestor/a de Conta", mult: 1.32 },
-      { title: "Supervisor/a Comercial", mult: 1.70 },
-      { title: "Diretor/a Comercial", mult: 2.25 }
+      { title: "Gestor/a de Conta", mult: 1.40 },
+      { title: "Supervisor/a Comercial", mult: 1.95 },
+      { title: "Diretor/a Comercial", mult: 2.85 }
     ]
   },
   {
-    id: "manutencao", category: "basic", area: "manutencao", requiredArea: null, minEdu: 2, baseSalary: 19500,
+    id: "manutencao", category: "basic", area: "manutencao", requiredArea: null, minEdu: 2, baseSalary: 17400,
     ranks: [
       { title: "Técnico/a de Manutenção", mult: 1.0 },
-      { title: "Mecânico/a Especialista", mult: 1.30 },
-      { title: "Chefe de Oficina", mult: 1.65 },
-      { title: "Diretor/a Técnico/a", mult: 2.15 }
+      { title: "Mecânico/a Especialista", mult: 1.34 },
+      { title: "Chefe de Oficina", mult: 1.80 },
+      { title: "Diretor/a Técnico/a", mult: 2.55 }
     ]
   },
 
   // CARREIRAS PROFISSIONAIS (Exigem o curso superior específico da área)
   {
-    id: "medico_clinico", category: "professional", area: "medicina", requiredArea: "medicina", minEdu: 3, baseSalary: 44000,
+    id: "medico_clinico", category: "professional", area: "medicina", requiredArea: "medicina", minEdu: 3, baseSalary: 32000,
     ranks: [
       { title: "Médico/a Interno/a", mult: 1.0 },
-      { title: "Médico/a Especialista", mult: 1.35 },
-      { title: "Chefe de Serviço Clínico", mult: 1.75 },
-      { title: "Diretor/a Clínico/a", mult: 2.25 }
+      { title: "Médico/a Especialista", mult: 1.62 },
+      { title: "Chefe de Serviço Clínico", mult: 2.30 },
+      { title: "Diretor/a Clínico/a", mult: 3.05 }
     ]
   },
   {
-    id: "cirurgiao", category: "professional", area: "medicina", requiredArea: "medicina", minEdu: 4, baseSalary: 56000,
+    id: "cirurgiao", category: "professional", area: "medicina", requiredArea: "medicina", minEdu: 4, baseSalary: 46000,
     ranks: [
       { title: "Cirurgião/ã Assistente", mult: 1.0 },
-      { title: "Cirurgião/ã Principal", mult: 1.35 },
-      { title: "Chefe de Cirurgia", mult: 1.78 },
-      { title: "Diretor/a de Bloco Operatório", mult: 2.30 }
+      { title: "Cirurgião/ã Principal", mult: 1.50 },
+      { title: "Chefe de Cirurgia", mult: 2.10 },
+      { title: "Diretor/a de Bloco Operatório", mult: 2.80 }
     ]
   },
   {
-    id: "investigador_medico", category: "professional", area: "medicina", requiredArea: "medicina", minEdu: 5, baseSalary: 64000,
+    id: "investigador_medico", category: "professional", area: "medicina", requiredArea: "medicina", minEdu: 5, baseSalary: 48000,
     ranks: [
       { title: "Investigador/a Biomédico/a", mult: 1.0 },
-      { title: "Investigador/a Principal", mult: 1.32 },
-      { title: "Diretor/a de Investigação Clínica", mult: 1.72 },
-      { title: "Catedrático/a de Medicina", mult: 2.20 }
+      { title: "Investigador/a Principal", mult: 1.40 },
+      { title: "Diretor/a de Investigação Clínica", mult: 1.92 },
+      { title: "Catedrático/a de Medicina", mult: 2.45 }
     ]
   },
   {
-    id: "advogado", category: "professional", area: "direito", requiredArea: "direito", minEdu: 3, baseSalary: 34000,
+    id: "advogado", category: "professional", area: "direito", requiredArea: "direito", minEdu: 3, baseSalary: 24000,
     ranks: [
       { title: "Advogado/a Estagiário/a", mult: 1.0 },
-      { title: "Advogado/a Associado/a", mult: 1.35 },
-      { title: "Advogado/a Sénior", mult: 1.78 },
-      { title: "Sócio/a Diretor/a", mult: 2.35 }
+      { title: "Advogado/a Associado/a", mult: 1.60 },
+      { title: "Advogado/a Sénior", mult: 2.55 },
+      { title: "Sócio/a Diretor/a", mult: 3.90 }
     ]
   },
   {
-    id: "jurista_corp", category: "professional", area: "direito", requiredArea: "direito", minEdu: 3, baseSalary: 36000,
+    id: "jurista_corp", category: "professional", area: "direito", requiredArea: "direito", minEdu: 3, baseSalary: 28000,
     ranks: [
       { title: "Jurista Júnior", mult: 1.0 },
-      { title: "Consultor/a Jurídico/a", mult: 1.32 },
-      { title: "Diretor/a Jurídico/a", mult: 1.75 },
-      { title: "Chief Legal Officer", mult: 2.25 }
+      { title: "Consultor/a Jurídico/a", mult: 1.48 },
+      { title: "Diretor/a Jurídico/a", mult: 2.18 },
+      { title: "Chief Legal Officer", mult: 3.10 }
     ]
   },
   {
-    id: "magistrado", category: "professional", area: "direito", requiredArea: "direito", minEdu: 4, baseSalary: 48000,
+    id: "magistrado", category: "professional", area: "direito", requiredArea: "direito", minEdu: 4, baseSalary: 42000,
     ranks: [
       { title: "Auditor/a de Justiça", mult: 1.0 },
-      { title: "Juiz/a de Direito", mult: 1.34 },
-      { title: "Juiz/a Desembargador/a", mult: 1.74 },
-      { title: "Juiz/a Conselheiro/a", mult: 2.22 }
+      { title: "Juiz/a de Direito", mult: 1.42 },
+      { title: "Juiz/a Desembargador/a", mult: 1.92 },
+      { title: "Juiz/a Conselheiro/a", mult: 2.45 }
     ]
   },
   {
-    id: "dev_software", category: "professional", area: "tecnologia", requiredArea: "tecnologia", minEdu: 3, baseSalary: 32000,
+    id: "dev_software", category: "professional", area: "tecnologia", requiredArea: "tecnologia", minEdu: 3, baseSalary: 26000,
     ranks: [
       { title: "Programador/a Júnior", mult: 1.0 },
-      { title: "Programador/a Sénior", mult: 1.38 },
-      { title: "Arquiteto/a de Software", mult: 1.80 },
-      { title: "CTO (Diretor/a Tecnológico/a)", mult: 2.35 }
+      { title: "Programador/a Sénior", mult: 1.72 },
+      { title: "Arquiteto/a de Software", mult: 2.55 },
+      { title: "CTO (Diretor/a Tecnológico/a)", mult: 3.70 }
     ]
   },
   {
-    id: "ciberseguranca", category: "professional", area: "tecnologia", requiredArea: "tecnologia", minEdu: 3, baseSalary: 35000,
+    id: "ciberseguranca", category: "professional", area: "tecnologia", requiredArea: "tecnologia", minEdu: 3, baseSalary: 30000,
     ranks: [
       { title: "Analista de Cibersegurança", mult: 1.0 },
-      { title: "Especialista de Segurança", mult: 1.35 },
-      { title: "Líder de Segurança Digital", mult: 1.75 },
-      { title: "CISO", mult: 2.28 }
+      { title: "Especialista de Segurança", mult: 1.55 },
+      { title: "Líder de Segurança Digital", mult: 2.25 },
+      { title: "CISO", mult: 3.10 }
     ]
   },
   {
-    id: "cientista_dados", category: "professional", area: "tecnologia", requiredArea: "tecnologia", minEdu: 4, baseSalary: 43000,
+    id: "cientista_dados", category: "professional", area: "tecnologia", requiredArea: "tecnologia", minEdu: 4, baseSalary: 36000,
     ranks: [
       { title: "Cientista de Dados", mult: 1.0 },
-      { title: "Engenheiro/a Sénior de IA", mult: 1.35 },
-      { title: "Principal AI Architect", mult: 1.78 },
-      { title: "Diretor/a de Inteligência Artificial", mult: 2.30 }
+      { title: "Engenheiro/a Sénior de IA", mult: 1.50 },
+      { title: "Principal AI Architect", mult: 2.15 },
+      { title: "Diretor/a de Inteligência Artificial", mult: 2.85 }
     ]
   },
   {
-    id: "eng_projeto", category: "professional", area: "engenharia", requiredArea: "engenharia", minEdu: 3, baseSalary: 31000,
+    id: "eng_projeto", category: "professional", area: "engenharia", requiredArea: "engenharia", minEdu: 3, baseSalary: 25000,
     ranks: [
       { title: "Engenheiro/a Júnior", mult: 1.0 },
-      { title: "Engenheiro/a de Projeto", mult: 1.34 },
-      { title: "Engenheiro/a Chefe", mult: 1.72 },
-      { title: "Diretor/a de Engenharia", mult: 2.20 }
+      { title: "Engenheiro/a de Projeto", mult: 1.52 },
+      { title: "Engenheiro/a Chefe", mult: 2.15 },
+      { title: "Diretor/a de Engenharia", mult: 2.90 }
     ]
   },
   {
-    id: "eng_infra", category: "professional", area: "engenharia", requiredArea: "engenharia", minEdu: 4, baseSalary: 39000,
+    id: "eng_infra", category: "professional", area: "engenharia", requiredArea: "engenharia", minEdu: 4, baseSalary: 34000,
     ranks: [
       { title: "Gestor/a de Grandes Obras", mult: 1.0 },
-      { title: "Coordenador/a de Infraestruturas", mult: 1.32 },
-      { title: "Diretor/a de Engenharia Sénior", mult: 1.74 },
-      { title: "Administrador/a Técnico/a", mult: 2.22 }
+      { title: "Coordenador/a de Infraestruturas", mult: 1.45 },
+      { title: "Diretor/a de Engenharia Sénior", mult: 2.02 },
+      { title: "Administrador/a Técnico/a", mult: 2.65 }
     ]
   },
   {
-    id: "analista_fin", category: "professional", area: "gestao", requiredArea: "gestao", minEdu: 3, baseSalary: 29000,
+    id: "analista_fin", category: "professional", area: "gestao", requiredArea: "gestao", minEdu: 3, baseSalary: 24000,
     ranks: [
       { title: "Analista Financeiro/a", mult: 1.0 },
-      { title: "Gestor/a de Portfólio", mult: 1.36 },
-      { title: "Diretor/a Financeiro/a", mult: 1.82 },
-      { title: "CFO (Administrador/a Financeiro/a)", mult: 2.40 }
+      { title: "Gestor/a de Portfólio", mult: 1.60 },
+      { title: "Diretor/a Financeiro/a", mult: 2.50 },
+      { title: "CFO (Administrador/a Financeiro/a)", mult: 3.80 }
     ]
   },
   {
-    id: "consultor_gestao", category: "professional", area: "gestao", requiredArea: "gestao", minEdu: 3, baseSalary: 31000,
+    id: "consultor_gestao", category: "professional", area: "gestao", requiredArea: "gestao", minEdu: 3, baseSalary: 27000,
     ranks: [
       { title: "Consultor/a de Gestão", mult: 1.0 },
-      { title: "Consultor/a Sénior", mult: 1.35 },
-      { title: "Diretor/a de Projetos", mult: 1.76 },
-      { title: "Sócio/a de Consultoria", mult: 2.30 }
+      { title: "Consultor/a Sénior", mult: 1.55 },
+      { title: "Diretor/a de Projetos", mult: 2.35 },
+      { title: "Sócio/a de Consultoria", mult: 3.55 }
     ]
   },
   {
-    id: "economista_exec", category: "professional", area: "gestao", requiredArea: "gestao", minEdu: 4, baseSalary: 42000,
+    id: "economista_exec", category: "professional", area: "gestao", requiredArea: "gestao", minEdu: 4, baseSalary: 40000,
     ranks: [
       { title: "Estratega Empresarial", mult: 1.0 },
-      { title: "Diretor/a de Estratégia", mult: 1.35 },
-      { title: "Vice-Presidente Executivo/a", mult: 1.80 },
-      { title: "CEO", mult: 2.45 }
+      { title: "Diretor/a de Estratégia", mult: 1.55 },
+      { title: "Vice-Presidente Executivo/a", mult: 2.35 },
+      { title: "CEO", mult: 3.40 }
     ]
   },
   {
-    id: "psicologo_clinico", category: "professional", area: "psicologia", requiredArea: "psicologia", minEdu: 3, baseSalary: 25000,
+    id: "psicologo_clinico", category: "professional", area: "psicologia", requiredArea: "psicologia", minEdu: 3, baseSalary: 20400,
     ranks: [
       { title: "Psicólogo/a Júnior", mult: 1.0 },
-      { title: "Psicólogo/a Clínico/a", mult: 1.30 },
-      { title: "Coordenador/a de Saúde Mental", mult: 1.65 },
-      { title: "Diretor/a Clínico/a", mult: 2.10 }
+      { title: "Psicólogo/a Clínico/a", mult: 1.42 },
+      { title: "Coordenador/a de Saúde Mental", mult: 1.95 },
+      { title: "Diretor/a Clínico/a", mult: 2.65 }
     ]
   },
   {
-    id: "gestor_rh", category: "professional", area: "psicologia", requiredArea: "psicologia", minEdu: 3, baseSalary: 26500,
+    id: "gestor_rh", category: "professional", area: "psicologia", requiredArea: "psicologia", minEdu: 3, baseSalary: 22200,
     ranks: [
       { title: "Especialista de RH", mult: 1.0 },
-      { title: "Gestor/a de Talento", mult: 1.32 },
-      { title: "Diretor/a de Recursos Humanos", mult: 1.72 },
-      { title: "Chief People Officer", mult: 2.18 }
+      { title: "Gestor/a de Talento", mult: 1.45 },
+      { title: "Diretor/a de Recursos Humanos", mult: 2.15 },
+      { title: "Chief People Officer", mult: 3.05 }
     ]
   },
   {
-    id: "neuropsicologo", category: "professional", area: "psicologia", requiredArea: "psicologia", minEdu: 5, baseSalary: 38000,
+    id: "neuropsicologo", category: "professional", area: "psicologia", requiredArea: "psicologia", minEdu: 5, baseSalary: 34000,
     ranks: [
       { title: "Neuropsicólogo/a Investigador/a", mult: 1.0 },
-      { title: "Neuropsicólogo/a Sénior", mult: 1.30 },
-      { title: "Diretor/a de Neurociências", mult: 1.68 },
-      { title: "Catedrático/a de Psicologia", mult: 2.12 }
+      { title: "Neuropsicólogo/a Sénior", mult: 1.38 },
+      { title: "Diretor/a de Neurociências", mult: 1.88 },
+      { title: "Catedrático/a de Psicologia", mult: 2.45 }
     ]
   },
   {
-    id: "arquiteto", category: "professional", area: "arquitetura", requiredArea: "arquitetura", minEdu: 3, baseSalary: 28000,
+    id: "arquiteto", category: "professional", area: "arquitetura", requiredArea: "arquitetura", minEdu: 3, baseSalary: 22000,
     ranks: [
       { title: "Arquiteto/a Estagiário/a", mult: 1.0 },
-      { title: "Arquiteto/a de Projeto", mult: 1.32 },
-      { title: "Arquiteto/a Principal", mult: 1.72 },
-      { title: "Sócio/a de Atelier", mult: 2.20 }
+      { title: "Arquiteto/a de Projeto", mult: 1.50 },
+      { title: "Arquiteto/a Principal", mult: 2.15 },
+      { title: "Sócio/a de Atelier", mult: 3.00 }
     ]
   },
   {
-    id: "urbanista", category: "professional", area: "arquitetura", requiredArea: "arquitetura", minEdu: 4, baseSalary: 35000,
+    id: "urbanista", category: "professional", area: "arquitetura", requiredArea: "arquitetura", minEdu: 4, baseSalary: 28000,
     ranks: [
       { title: "Urbanista", mult: 1.0 },
-      { title: "Coordenador/a de Urbanismo", mult: 1.32 },
-      { title: "Diretor/a de Planeamento", mult: 1.70 },
-      { title: "Arquiteto/a Diretor/a", mult: 2.15 }
+      { title: "Coordenador/a de Urbanismo", mult: 1.42 },
+      { title: "Diretor/a de Planeamento", mult: 1.98 },
+      { title: "Arquiteto/a Diretor/a", mult: 2.65 }
     ]
   },
   {
-    id: "enfermeiro", category: "professional", area: "enfermagem", requiredArea: "enfermagem", minEdu: 3, baseSalary: 24500,
+    id: "enfermeiro", category: "professional", area: "enfermagem", requiredArea: "enfermagem", minEdu: 3, baseSalary: 21600,
     ranks: [
       { title: "Enfermeiro/a", mult: 1.0 },
-      { title: "Enfermeiro/a Especialista", mult: 1.28 },
-      { title: "Enfermeiro/a Chefe", mult: 1.60 },
-      { title: "Diretor/a de Enfermagem", mult: 2.02 }
+      { title: "Enfermeiro/a Especialista", mult: 1.34 },
+      { title: "Enfermeiro/a Chefe", mult: 1.78 },
+      { title: "Diretor/a de Enfermagem", mult: 2.35 }
     ]
   },
   {
-    id: "gestor_hospitalar", category: "professional", area: "enfermagem", requiredArea: "enfermagem", minEdu: 4, baseSalary: 32000,
+    id: "gestor_hospitalar", category: "professional", area: "enfermagem", requiredArea: "enfermagem", minEdu: 4, baseSalary: 30000,
     ranks: [
       { title: "Coordenador/a de Cuidados", mult: 1.0 },
-      { title: "Subdiretor/a Hospitalar", mult: 1.30 },
-      { title: "Diretor/a de Unidade Clínica", mult: 1.68 },
-      { title: "Administrador/a Hospitalar", mult: 2.15 }
+      { title: "Subdiretor/a Hospitalar", mult: 1.42 },
+      { title: "Diretor/a de Unidade Clínica", mult: 1.95 },
+      { title: "Administrador/a Hospitalar", mult: 2.60 }
     ]
   },
   {
-    id: "jornalista", category: "professional", area: "comunicacao", requiredArea: "comunicacao", minEdu: 3, baseSalary: 23000,
+    id: "jornalista", category: "professional", area: "comunicacao", requiredArea: "comunicacao", minEdu: 3, baseSalary: 18600,
     ranks: [
       { title: "Jornalista Júnior", mult: 1.0 },
-      { title: "Jornalista Sénior", mult: 1.30 },
-      { title: "Editor/a Executivo/a", mult: 1.66 },
-      { title: "Diretor/a de Informação", mult: 2.12 }
+      { title: "Jornalista Sénior", mult: 1.45 },
+      { title: "Editor/a Executivo/a", mult: 2.02 },
+      { title: "Diretor/a de Informação", mult: 2.80 }
     ]
   },
   {
-    id: "marketing", category: "professional", area: "comunicacao", requiredArea: "comunicacao", minEdu: 3, baseSalary: 26000,
+    id: "marketing", category: "professional", area: "comunicacao", requiredArea: "comunicacao", minEdu: 3, baseSalary: 21600,
     ranks: [
       { title: "Especialista de Marketing", mult: 1.0 },
-      { title: "Gestor/a de Marca", mult: 1.32 },
-      { title: "Diretor/a de Marketing", mult: 1.74 },
-      { title: "CMO", mult: 2.25 }
+      { title: "Gestor/a de Marca", mult: 1.50 },
+      { title: "Diretor/a de Marketing", mult: 2.25 },
+      { title: "CMO", mult: 3.30 }
     ]
   },
   {
-    id: "professor", category: "professional", area: "educacao", requiredArea: "educacao", minEdu: 3, baseSalary: 24000,
+    id: "professor", category: "professional", area: "educacao", requiredArea: "educacao", minEdu: 3, baseSalary: 21600,
     ranks: [
       { title: "Professor/a", mult: 1.0 },
-      { title: "Professor/a Titular", mult: 1.28 },
-      { title: "Coordenador/a Pedagógico/a", mult: 1.58 },
-      { title: "Diretor/a Escolar", mult: 1.98 }
+      { title: "Professor/a Titular", mult: 1.32 },
+      { title: "Coordenador/a Pedagógico/a", mult: 1.70 },
+      { title: "Diretor/a Escolar", mult: 2.22 }
     ]
   },
   {
-    id: "catedratico", category: "professional", area: "educacao", requiredArea: "educacao", minEdu: 5, baseSalary: 39000,
+    id: "catedratico", category: "professional", area: "educacao", requiredArea: "educacao", minEdu: 5, baseSalary: 38000,
     ranks: [
       { title: "Investigador/a Académico/a", mult: 1.0 },
-      { title: "Professor/a Auxiliar", mult: 1.30 },
-      { title: "Professor/a Associado/a", mult: 1.66 },
-      { title: "Professor/a Catedrático/a", mult: 2.12 }
+      { title: "Professor/a Auxiliar", mult: 1.32 },
+      { title: "Professor/a Associado/a", mult: 1.76 },
+      { title: "Professor/a Catedrático/a", mult: 2.32 }
     ]
   }
 ];
@@ -1356,50 +1466,68 @@ const localNewsTemplates = {
 };
 
 const BUSINESS_TYPES = [
-  { id: "cafe", icon: "☕", label: "Cafetaria & Pastelaria", minInv: 1200, baseYield: 0.24, risk: 0.14, desc: "Fluxo diário estável de clientes e margens rápidas." },
-  { id: "restaurant", icon: "🍽️", label: "Restaurante & Bar", minInv: 3500, baseYield: 0.28, risk: 0.22, desc: "Alta procura noturna e eventos, exige boa equipa." },
-  { id: "retail", icon: "🛒", label: "Loja & Mini-Mercado", minInv: 2500, baseYield: 0.23, risk: 0.15, desc: "Comércio local com vendas recorrentes todo o ano." },
-  { id: "gym_biz", icon: "💪", label: "Ginásio & Bem-estar", minInv: 5000, baseYield: 0.26, risk: 0.16, desc: "Subscrições mensais e personal training." },
-  { id: "tech_saas", icon: "💻", label: "Startup Tech / Software", minInv: 6000, baseYield: 0.36, risk: 0.30, desc: "Grande escalabilidade e valorização acelerada." },
-  { id: "ecommerce", icon: "🛍️", label: "Marca de Moda & E-Commerce", minInv: 2200, baseYield: 0.30, risk: 0.24, desc: "Vendas online globais com forte impacto de marketing." },
-  { id: "logistics", icon: "🚚", label: "Logística & Transportes", minInv: 7500, baseYield: 0.27, risk: 0.18, desc: "Frotas e entregas comerciais para outras empresas." },
-  { id: "agency", icon: "🎬", label: "Agência Criativa & Mídia", minInv: 3000, baseYield: 0.29, risk: 0.21, desc: "Produção de campanhas, vídeo e design." },
-  { id: "hotel", icon: "🏨", label: "Hotel Boutique & Turismo", minInv: 15000, baseYield: 0.28, risk: 0.20, desc: "Turismo premium com forte retorno sazonal." },
-  { id: "realestate", icon: "🏗️", label: "Construtora & Imobiliária", minInv: 20000, baseYield: 0.31, risk: 0.24, desc: "Obras e mediação imobiliária de alto valor." },
-  { id: "clinic", icon: "⚕️", label: "Clínica Médica Privada", minInv: 14000, baseYield: 0.29, risk: 0.13, desc: "Serviços de saúde privados de procura constante." },
-  { id: "factory", icon: "🏭", label: "Fábrica & Indústria", minInv: 25000, baseYield: 0.32, risk: 0.22, desc: "Produção industrial em larga escala." }
+  { id: "dealership", icon: "🚘", label: "Stand de Automóveis & Motas", minInv: 55000, baseYield: 0.28, risk: 0.19, salaryMult: 1.15, desc: "Compra e venda de carros e motas, preços, garantias, retomas e financiamento." },
+  { id: "cafe", icon: "☕", label: "Cafetaria & Pastelaria", minInv: 12000, baseYield: 0.25, risk: 0.14, salaryMult: 0.90, desc: "Fluxo diário estável de clientes, ementa própria, stock fresco e catering." },
+  { id: "restaurant", icon: "🍽️", label: "Restaurante & Bar", minInv: 28000, baseYield: 0.27, risk: 0.21, salaryMult: 0.96, desc: "Carta gastronómica, fornecedores frescos, reservas de grupos e eventos privados." },
+  { id: "retail", icon: "🛒", label: "Loja & Mini-Mercado", minInv: 18000, baseYield: 0.24, risk: 0.15, salaryMult: 0.92, desc: "Gestão de fornecedores, prateleiras, margens e vendas locais." },
+  { id: "gym_biz", icon: "💪", label: "Ginásio & Bem-estar", minInv: 35000, baseYield: 0.26, risk: 0.15, salaryMult: 1.02, desc: "Serviços de fitness sem stock: planos, modalidades, mensalidades e personal training." },
+  { id: "tech_saas", icon: "💻", label: "Startup Tech / Software", minInv: 40000, baseYield: 0.35, risk: 0.27, salaryMult: 1.38, desc: "Produtos digitais sem stock: licenças SaaS, SLA e contratos empresariais B2B." },
+  { id: "ecommerce", icon: "🛍️", label: "Marca de Moda & E-Commerce", minInv: 14000, baseYield: 0.30, risk: 0.22, salaryMult: 1.00, desc: "Coleções próprias, stock em armazém, devoluções e encomendas online." },
+  { id: "logistics", icon: "🚚", label: "Logística & Transportes", minInv: 48000, baseYield: 0.28, risk: 0.17, salaryMult: 1.12, desc: "Transporte terrestre, frete aéreo, carga marítima e entregas urgentes de helicóptero." },
+  { id: "agency", icon: "🎬", label: "Agência Criativa & Mídia", minInv: 16000, baseYield: 0.29, risk: 0.19, salaryMult: 1.12, desc: "Serviços criativos sem stock: campanhas, vídeo 4K, honorários e marcas." },
+  { id: "hotel", icon: "🏨", label: "Hotel Boutique & Turismo", minInv: 95000, baseYield: 0.28, risk: 0.18, salaryMult: 1.04, desc: "Hotelaria sem stock: quartos, suítes, tarifas, experiências VIP e reservas." },
+  { id: "realestate", icon: "🏗️", label: "Construtora & Imobiliária", minInv: 110000, baseYield: 0.31, risk: 0.22, salaryMult: 1.24, desc: "Projetos e mediação sem stock: obras, empreendimentos, garantias e investidores." },
+  { id: "clinic", icon: "⚕️", label: "Clínica Médica Privada", minInv: 75000, baseYield: 0.29, risk: 0.12, salaryMult: 1.42, desc: "Serviços clínicos sem stock: especialidades médicas, consultas e pacotes de saúde." },
+  { id: "factory", icon: "🏭", label: "Fábrica & Indústria", minInv: 135000, baseYield: 0.32, risk: 0.20, salaryMult: 1.16, desc: "Linhas de produção, matérias-primas, lotes industriais e contratos de exportação." },
+  { id: "airline", icon: "✈️", label: "Companhia Aérea", minInv: 480000, baseYield: 0.31, risk: 0.23, salaryMult: 1.48, desc: "Aviação comercial e executiva sem stock: voos regionais, europeus, intercontinentais, charters VIP e carga aérea." },
+  { id: "cruise", icon: "🚢", label: "Companhia de Cruzeiros", minInv: 520000, baseYield: 0.30, risk: 0.21, salaryMult: 1.32, desc: "Cruzeiros marítimos de luxo sem stock: Mediterrâneo, Caraíbas, Fiordes, voltas ao mundo e charters privados." }
+];
+
+const BUSINESS_GROUP_ICONS = ["🏛️", "👑", "🌐", "💎", "🚀", "⚡", "🦁", "🏆"];
+
+const BUSINESS_GROUP_STRATEGIES = [
+  { id: "synergy", icon: "🤝", label: "Sinergia Comercial", desc: "Desconto extra em fornecedores e mais compradores em todas as empresas.", supplyDiscount: 0.06, costCut: 0.04, buyerBoost: 1, repBonus: 2 },
+  { id: "fiscal", icon: "🧾", label: "Eficiência Operacional", desc: "Redução de custos administrativos partilhados entre as empresas do grupo.", supplyDiscount: 0.03, costCut: 0.12, buyerBoost: 0, repBonus: 1 },
+  { id: "prestige", icon: "👑", label: "Prestígio & Luxo", desc: "Eleva a reputação da marca do grupo e faz clientes aceitarem preços mais altos.", supplyDiscount: 0.02, costCut: 0.04, buyerBoost: 1, repBonus: 5 },
+  { id: "expansion", icon: "🚀", label: "Expansão Agressiva", desc: "Atrai mais fluxo de clientes e aumenta o ritmo de negócios em todas as unidades.", supplyDiscount: 0.04, costCut: 0.03, buyerBoost: 2, repBonus: 2 }
 ];
 
 const BUSINESS_OPTIONS_CATALOG = [
-  { id: "marketing", icon: "📣", label: "Marketing Digital Ativo", desc: "+12% receita anual · +reputação", yieldDelta: 0.04, costAnnual: 280 },
-  { id: "online", icon: "📦", label: "Loja Online & Entregas", desc: "+14% vendas à distância", yieldDelta: 0.045, costAnnual: 320 },
-  { id: "insurance", icon: "🛡️", label: "Seguro Empresarial", desc: "Protege lucros contra crises e multas", yieldDelta: -0.015, costAnnual: 220, protectsRisk: true },
-  { id: "loyalty", icon: "⭐", label: "Cartão Fidelização", desc: "Estabiliza clientes e +reputação", yieldDelta: 0.025, costAnnual: 140 },
-  { id: "training", icon: "🎓", label: "Formação da Equipa", desc: "+produtividade e +qualidade", yieldDelta: 0.035, costAnnual: 240 },
-  { id: "extended", icon: "🌙", label: "Horário Alargado", desc: "+9% faturação · exige equipa", yieldDelta: 0.03, costAnnual: 190 }
+  { id: "marketing", icon: "📣", label: "Marketing Digital Ativo", desc: "+12% receita anual · +reputação", yieldDelta: 0.04, costAnnual: 1800 },
+  { id: "online", icon: "📦", label: "Canal Digital & Reservas", desc: "+14% vendas à distância", yieldDelta: 0.045, costAnnual: 2100 },
+  { id: "insurance", icon: "🛡️", label: "Seguro Operacional Extra", desc: "Reduz risco de crises e períodos difíceis", yieldDelta: -0.015, costAnnual: 1500, protectsRisk: true },
+  { id: "loyalty", icon: "⭐", label: "Programa Fidelização", desc: "Estabiliza clientes e +reputação", yieldDelta: 0.025, costAnnual: 1100 },
+  { id: "training", icon: "🎓", label: "Formação da Equipa", desc: "+produtividade e +qualidade", yieldDelta: 0.035, costAnnual: 1700 },
+  { id: "extended", icon: "🌙", label: "Horário Alargado", desc: "+9% faturação · exige equipa", yieldDelta: 0.03, costAnnual: 1400 }
 ];
 
 const BUSINESS_MARKET_TEMPLATES = [
-  { name: "Café Central da Praça", typeId: "cafe", price: 3200, staff: 3, rep: 68 },
-  { name: "Padaria & Doçaria Dourada", typeId: "cafe", price: 4800, staff: 5, rep: 74 },
-  { name: "Bistrô Sabores do Mar", typeId: "restaurant", price: 9500, staff: 7, rep: 71 },
-  { name: "Burger & Craft Beer House", typeId: "restaurant", price: 12400, staff: 9, rep: 76 },
-  { name: "Mercado Expresso Bairro", typeId: "retail", price: 6400, staff: 4, rep: 66 },
-  { name: "Super Loja TudoCasa", typeId: "retail", price: 14200, staff: 10, rep: 72 },
-  { name: "IronFit Club 24h", typeId: "gym_biz", price: 11800, staff: 6, rep: 75 },
-  { name: "Studio Pilates & Wellness", typeId: "gym_biz", price: 8200, staff: 4, rep: 79 },
-  { name: "CloudPulse App Labs", typeId: "tech_saas", price: 18500, staff: 8, rep: 73 },
-  { name: "Nexo IA Soluções", typeId: "tech_saas", price: 32000, staff: 14, rep: 80 },
-  { name: "Atelier Urbano Store", typeId: "ecommerce", price: 5400, staff: 3, rep: 69 },
-  { name: "LuxWear Collection", typeId: "ecommerce", price: 13900, staff: 7, rep: 77 },
-  { name: "RápidoJá Entregas", typeId: "logistics", price: 16500, staff: 11, rep: 70 },
-  { name: "TransEuropa Cargas", typeId: "logistics", price: 28000, staff: 18, rep: 74 },
-  { name: "Estúdio Prisma Criativo", typeId: "agency", price: 7900, staff: 5, rep: 72 },
-  { name: "Miramar Boutique Hotel", typeId: "hotel", price: 42000, staff: 16, rep: 82 },
-  { name: "Alojamentos Sol & Mar", typeId: "hotel", price: 24500, staff: 9, rep: 75 },
-  { name: "Horizonte Engenharia & Obras", typeId: "realestate", price: 55000, staff: 22, rep: 78 },
-  { name: "Clínica Vida Plena", typeId: "clinic", price: 36000, staff: 12, rep: 84 },
-  { name: "EcoPack Indústria Verde", typeId: "factory", price: 68000, staff: 30, rep: 79 }
+  { name: "AutoPrime Stand & Motas", typeId: "dealership", price: 78000, staff: 4, rep: 76 },
+  { name: "LuxDrive Automóveis", typeId: "dealership", price: 145000, staff: 6, rep: 82 },
+  { name: "Café Central da Praça", typeId: "cafe", price: 18500, staff: 2, rep: 68 },
+  { name: "Padaria & Doçaria Dourada", typeId: "cafe", price: 28000, staff: 3, rep: 74 },
+  { name: "Bistrô Sabores do Mar", typeId: "restaurant", price: 42000, staff: 4, rep: 71 },
+  { name: "Burger & Craft Beer House", typeId: "restaurant", price: 54000, staff: 5, rep: 76 },
+  { name: "Mercado Expresso Bairro", typeId: "retail", price: 26000, staff: 3, rep: 66 },
+  { name: "Super Loja TudoCasa", typeId: "retail", price: 58000, staff: 5, rep: 72 },
+  { name: "IronFit Club 24h", typeId: "gym_biz", price: 52000, staff: 4, rep: 75 },
+  { name: "Studio Pilates & Wellness", typeId: "gym_biz", price: 39000, staff: 3, rep: 79 },
+  { name: "CloudPulse App Labs", typeId: "tech_saas", price: 68000, staff: 4, rep: 73 },
+  { name: "Nexo IA Soluções", typeId: "tech_saas", price: 115000, staff: 6, rep: 80 },
+  { name: "Atelier Urbano Store", typeId: "ecommerce", price: 24000, staff: 2, rep: 69 },
+  { name: "Atlântico Air Lines", typeId: "airline", price: 680000, staff: 8, rep: 78 },
+  { name: "Lusitânia Jet & Charter", typeId: "airline", price: 920000, staff: 10, rep: 84 },
+  { name: "Horizonte Cruzeiros", typeId: "cruise", price: 740000, staff: 9, rep: 79 },
+  { name: "Royal Atlantic Cruises", typeId: "cruise", price: 1150000, staff: 12, rep: 86 },
+  { name: "LuxWear Collection", typeId: "ecommerce", price: 49000, staff: 4, rep: 77 },
+  { name: "RápidoJá Entregas", typeId: "logistics", price: 68000, staff: 5, rep: 70 },
+  { name: "TransEuropa Cargas", typeId: "logistics", price: 112000, staff: 7, rep: 74 },
+  { name: "Estúdio Prisma Criativo", typeId: "agency", price: 32000, staff: 3, rep: 72 },
+  { name: "Miramar Boutique Hotel", typeId: "hotel", price: 155000, staff: 6, rep: 82 },
+  { name: "Alojamentos Sol & Mar", typeId: "hotel", price: 105000, staff: 4, rep: 75 },
+  { name: "Horizonte Engenharia & Obras", typeId: "realestate", price: 165000, staff: 6, rep: 78 },
+  { name: "Clínica Vida Plena", typeId: "clinic", price: 125000, staff: 5, rep: 84 },
+  { name: "EcoPack Indústria Verde", typeId: "factory", price: 210000, staff: 8, rep: 79 }
 ];
 
 const INVESTMENTS_CATALOG = {
@@ -1570,6 +1698,9 @@ const REALISTIC_VEHICLE_MEDIA = {
     range_rover:      { src: "src/assets/images/vehicles/car_range_rover.jpg", filter: "none" },
     ferrari_f8:       { src: "src/assets/images/vehicles/car_ferrari_f8.jpg", filter: "none" },
     rolls_phantom:    { src: "src/assets/images/vehicles/car_rolls_phantom.jpg", filter: "none" },
+    limo_stretch:     { src: "src/assets/images/limo_stretch_1796126238552.jpg", filter: "none" },
+    limo_pullman:     { src: "src/assets/images/limo_stretch_1796126238552.jpg", filter: "contrast(1.06) brightness(0.95)" },
+    maybach_s680:     { src: "src/assets/images/maybach_s680_1796126241892.jpg", filter: "none" },
     // Compatibilidade com saves antigos
     hatch:        { src: "src/assets/images/vehicles/car_toyota_yaris.jpg", filter: "none" },
     compact:      { src: "src/assets/images/vehicles/car_fiat_500.jpg", filter: "none" },
@@ -1581,7 +1712,7 @@ const REALISTIC_VEHICLE_MEDIA = {
     coupe:        { src: "src/assets/images/vehicles/car_porsche_911.jpg", filter: "none" },
     luxury_suv:   { src: "src/assets/images/vehicles/car_range_rover.jpg", filter: "none" },
     supercar:     { src: "src/assets/images/vehicles/car_ferrari_f8.jpg", filter: "none" },
-    limo:         { src: "src/assets/images/vehicles/car_rolls_phantom.jpg", filter: "none" }
+    limo:         { src: "src/assets/images/limo_stretch_1796126238552.jpg", filter: "none" }
   },
   bike: {
     honda_pcx125:      { src: "src/assets/images/vehicles/bike_honda_pcx125.jpg", filter: "none" },
@@ -1622,6 +1753,23 @@ const REALISTIC_VEHICLE_MEDIA = {
     naked:         { src: "src/assets/images/vehicles/bike_ducati_monster.jpg", filter: "none" },
     adventure:     { src: "src/assets/images/vehicles/bike_bmw_r1250gs.jpg", filter: "none" },
     superbike:     { src: "src/assets/images/vehicles/bike_yamaha_r1.jpg", filter: "none" }
+  },
+  plane: {
+    plane_prop: { src: "src/assets/images/jet_private_1796126241825.jpg", filter: "hue-rotate(140deg) saturate(1.1)" },
+    jet_light:  { src: "src/assets/images/jet_private_1796126241825.jpg", filter: "none" },
+    jet_heavy:  { src: "src/assets/images/jet_private_1796126241825.jpg", filter: "contrast(1.06) brightness(0.98)" }
+  },
+  helicopter: {
+    heli_light: { src: "src/assets/images/heli_exec_1796126241041.jpg", filter: "hue-rotate(195deg) saturate(1.15) brightness(1.05)" },
+    heli_exec:  { src: "src/assets/images/heli_exec_1796126241041.jpg", filter: "none" },
+    heli_vip:   { src: "src/assets/images/heli_exec_1796126241041.jpg", filter: "contrast(1.08) sepia(0.12)" }
+  },
+  boat: {
+    boat_sport:      { src: "src/assets/images/boat_superyacht_1796126242501.jpg", filter: "brightness(1.05) saturate(1.12)" },
+    boat_sail:       { src: "src/assets/images/boat_sail_1796126243001.jpg", filter: "none" },
+    boat_yacht:      { src: "src/assets/images/boat_superyacht_1796126242501.jpg", filter: "none" },
+    boat_superyacht: { src: "src/assets/images/boat_superyacht_1796126242501.jpg", filter: "contrast(1.06) saturate(1.06)" },
+    boat_mega:       { src: "src/assets/images/boat_superyacht_1796126242501.jpg", filter: "contrast(1.1) brightness(0.96)" }
   }
 };
 
@@ -2104,12 +2252,135 @@ const WORK_COLLEAGUE_ROLES_BY_AREA = {
 };
 
 const BUSINESS_STAFF_ROLES = [
-  { id: "staff", label: "Funcionário/a", icon: "👷", rank: 1, baseSalary: 85, prodBonus: 0.014, repBonus: 0, riskCut: 0, promoteTo: "supervisor" },
-  { id: "secretary", label: "Secretário/a", icon: "🗂️", rank: 2, baseSalary: 120, prodBonus: 0.028, repBonus: 2, riskCut: 0.14, promoteTo: "submanager" },
-  { id: "supervisor", label: "Chefe de Turno", icon: "📋", rank: 3, baseSalary: 140, prodBonus: 0.036, repBonus: 2, riskCut: 0.04, promoteTo: "submanager" },
-  { id: "submanager", label: "Subgerente", icon: "💼", rank: 4, baseSalary: 175, prodBonus: 0.050, repBonus: 3, riskCut: 0.08, promoteTo: "manager" },
-  { id: "manager", label: "Gerente", icon: "👔", rank: 5, baseSalary: 230, prodBonus: 0.072, repBonus: 5, riskCut: 0.12, promoteTo: null }
+  { id: "staff", label: "Funcionário/a", icon: "👷", rank: 1, baseSalary: 12600, prodBonus: 0.018, repBonus: 0, riskCut: 0, promoteTo: "supervisor" },
+  { id: "secretary", label: "Secretário/a", icon: "🗂️", rank: 2, baseSalary: 15600, prodBonus: 0.030, repBonus: 2, riskCut: 0.14, promoteTo: "submanager" },
+  { id: "supervisor", label: "Chefe de Turno", icon: "📋", rank: 3, baseSalary: 19200, prodBonus: 0.038, repBonus: 2, riskCut: 0.04, promoteTo: "submanager" },
+  { id: "submanager", label: "Subgerente", icon: "💼", rank: 4, baseSalary: 24600, prodBonus: 0.052, repBonus: 3, riskCut: 0.08, promoteTo: "manager" },
+  { id: "manager", label: "Gerente", icon: "👔", rank: 5, baseSalary: 32400, prodBonus: 0.072, repBonus: 5, riskCut: 0.12, promoteTo: null }
 ];
+
+const VIP_ARCHETYPES = [
+  { id: "vip_football", icon: "⚽", title: "Estrela do Futebol", sector: "Desporto", fame: 92, wealth: 42000000, perk: "fame", bio: "Ídolo internacional com contratos milionários e milhões de seguidores." },
+  { id: "vip_tech_ceo", icon: "🚀", title: "CEO Bilionário/a Tech", sector: "Tecnologia", fame: 84, wealth: 380000000, perk: "invest", bio: "Fundador/a de unicórnio tecnológico e investidor/a em startups globais." },
+  { id: "vip_singer", icon: "🎤", title: "Estrela Pop Multi-Platina", sector: "Música", fame: 95, wealth: 28000000, perk: "fame", bio: "Esgota estádios em todo o mundo e lidera as paradas musicais." },
+  { id: "vip_director", icon: "🎬", title: "Realizador/a de Cinema", sector: "Cinema", fame: 82, wealth: 18500000, perk: "fame", bio: "Vencedor/a de prémios internacionais e habitué de festivais exclusivos." },
+  { id: "vip_model", icon: "👗", title: "Supermodelo Internacional", sector: "Moda", fame: 88, wealth: 14000000, perk: "social", bio: "Rosto das maiores casas de alta-costura em Paris, Milão e Nova Iorque." },
+  { id: "vip_f1", icon: "🏎️", title: "Piloto de Fórmula 1", sector: "Automobilismo", fame: 89, wealth: 34000000, perk: "biz", bio: "Apaixonado/a por supercarros, velocidade e negócios de luxo." },
+  { id: "vip_banker", icon: "🏦", title: "Magnata da Banca & Imobiliário", sector: "Finanças", fame: 70, wealth: 210000000, perk: "invest", bio: "Controla fundos imobiliários e investimentos de alto rendimento." },
+  { id: "vip_socialite", icon: "🍾", title: "Herdeiro/a & Socialite", sector: "Alta Sociedade", fame: 78, wealth: 95000000, perk: "social", bio: "Organiza festas privadas em iates, galas de caridade e eventos exclusivos." },
+  { id: "vip_actor", icon: "🎭", title: "Ator/Atriz de Cinema", sector: "Entretenimento", fame: 91, wealth: 26000000, perk: "fame", bio: "Protagonista de blockbusters e presença constante na passadeira vermelha." },
+  { id: "vip_mogul", icon: "💎", title: "Magnata de Luxo & Iates", sector: "Empresas", fame: 76, wealth: 160000000, perk: "biz", bio: "Dono/a de hotéis boutique, marcas de relógios e clubes privados." },
+  { id: "vip_tennis", icon: "🎾", title: "Campeão/ã de Grand Slam", sector: "Desporto", fame: 87, wealth: 31000000, perk: "fame", bio: "Vencedor/a de títulos em Wimbledon e Roland Garros com patrocínios de topo." },
+  { id: "vip_ai_founder", icon: "🧠", title: "Fundador/a de IA & DeepTech", sector: "Inteligência Artificial", fame: 79, wealth: 490000000, perk: "invest", bio: "Lidera laboratórios de investigação avançada e fundos de capital de risco." },
+  { id: "vip_chef", icon: "🍽️", title: "Chef 3 Estrelas Michelin", sector: "Gastronomia", fame: 81, wealth: 12500000, perk: "biz", bio: "Comanda restaurantes exclusivos com lista de espera de seis meses." },
+  { id: "vip_art", icon: "🖼️", title: "Colecionador/a & Marchand de Arte", sector: "Arte & Cultura", fame: 73, wealth: 135000000, perk: "social", bio: "Adquire obras raras em leilões privados em Londres, Genebra e Nova Iorque." },
+  { id: "vip_royalty", icon: "👑", title: "Nobre Europeu/ia & Filantropo", sector: "Aristocracia", fame: 85, wealth: 240000000, perk: "social", bio: "Preside a fundações internacionais e bailes privados em palácios históricos." },
+  { id: "vip_aviation", icon: "✈️", title: "Magnata da Aviação Privada", sector: "Aviação", fame: 71, wealth: 280000000, perk: "biz", bio: "Opera frotas de jatos executivos e terminais VIP em três continentes." },
+  { id: "vip_basketball", icon: "🏀", title: "All-Star de Basquetebol", sector: "Desporto", fame: 90, wealth: 54000000, perk: "fame", bio: "Estrela mundial do desporto com linha própria de calçado e investimentos." },
+  { id: "vip_producer", icon: "🎧", title: "Produtor/a Musical & DJ Global", sector: "Música", fame: 86, wealth: 22000000, perk: "fame", bio: "Assina êxitos globais e atua nos clubes mais exclusivos de Ibiza e Las Vegas." },
+  { id: "vip_energy", icon: "⚡", title: "Investidor/a em Energias Limpas", sector: "Energia", fame: 69, wealth: 310000000, perk: "invest", bio: "Financia parques solares, hidrogénio verde e mobilidade elétrica na Europa." },
+  { id: "vip_fashion_dir", icon: "🕶️", title: "Diretor/a Criativo/a de Alta Moda", sector: "Moda", fame: 84, wealth: 38000000, perk: "social", bio: "Define as tendências mundiais das grandes casas de luxo europeias." }
+];
+
+const VIP_INTERNATIONAL_CITIES = [
+  "Lisboa", "Mónaco", "Paris", "Londres", "Milão", "Madrid",
+  "Nova Iorque", "Dubai", "Tóquio", "São Paulo", "Genebra", "Zurique", "Los Angeles", "Miami"
+];
+
+/* =========================================
+   GESTORES DE INVESTIMENTOS (PRIVATE WEALTH)
+========================================= */
+const INVESTMENT_MANAGER_TIERS = [
+  {
+    id: "junior",
+    icon: "📊",
+    title: "Consultor/a Júnior de Carteiras",
+    startLevel: 1,
+    startExpYears: 2,
+    hireFee: 2500,
+    annualFeeRate: 0.014,
+    perfFeeRate: 0.12,
+    baseAlpha: 0.035,
+    downsideShield: 0.18,
+    minPortfolioHint: 5000,
+    desc: "Ideal para começar a automatizar compras e diversificar a carteira com custos reduzidos."
+  },
+  {
+    id: "senior",
+    icon: "💼",
+    title: "Gestor/a Sénior de Ativos",
+    startLevel: 3,
+    startExpYears: 7,
+    hireFee: 9500,
+    annualFeeRate: 0.012,
+    perfFeeRate: 0.14,
+    baseAlpha: 0.068,
+    downsideShield: 0.34,
+    minPortfolioHint: 30000,
+    desc: "Rebalanceamento inteligente entre ações, cripto e NFTs com boa proteção contra quedas."
+  },
+  {
+    id: "director",
+    icon: "🏛️",
+    title: "Diretor/a de Private Banking",
+    startLevel: 6,
+    startExpYears: 14,
+    hireFee: 32000,
+    annualFeeRate: 0.010,
+    perfFeeRate: 0.16,
+    baseAlpha: 0.105,
+    downsideShield: 0.52,
+    minPortfolioHint: 150000,
+    desc: "Estratégias institucionais, leitura rápida de crises globais e forte geração de lucro consistente."
+  },
+  {
+    id: "hedge_elite",
+    icon: "👑",
+    title: "Sócio/a de Hedge Fund Elite",
+    startLevel: 9,
+    startExpYears: 22,
+    hireFee: 120000,
+    annualFeeRate: 0.009,
+    perfFeeRate: 0.18,
+    baseAlpha: 0.148,
+    downsideShield: 0.70,
+    minPortfolioHint: 500000,
+    desc: "Experiência máxima em mercados globais: arbitragem ativa, proteção superior em crises e retorno de topo."
+  }
+];
+
+const INVESTMENT_MANAGER_RISK_PROFILES = {
+  conservative: {
+    id: "conservative",
+    icon: "🛡️",
+    label: "Conservador",
+    desc: "Prioriza ações sólidas e proteção do capital (80% Ações · 15% Cripto · 5% NFT).",
+    weights: { stocks: 0.80, cryptos: 0.15, nfts: 0.05 },
+    alphaMult: 0.78,
+    volMult: 0.55,
+    shieldBonus: 0.12
+  },
+  balanced: {
+    id: "balanced",
+    icon: "⚖️",
+    label: "Equilibrado",
+    desc: "Equilibra crescimento e estabilidade (55% Ações · 30% Cripto · 15% NFT).",
+    weights: { stocks: 0.55, cryptos: 0.30, nfts: 0.15 },
+    alphaMult: 1.00,
+    volMult: 0.90,
+    shieldBonus: 0.00
+  },
+  aggressive: {
+    id: "aggressive",
+    icon: "🚀",
+    label: "Agressivo",
+    desc: "Maximiza ganhos com maior exposição a cripto e NFTs (30% Ações · 50% Cripto · 20% NFT).",
+    weights: { stocks: 0.30, cryptos: 0.50, nfts: 0.20 },
+    alphaMult: 1.32,
+    volMult: 1.35,
+    shieldBonus: -0.08
+  }
+};
 
 /* =========================================
    IMOBILIÁRIO INTERNACIONAL, TERRENOS & CONSTRUÇÃO PERSONALIZADA
@@ -2457,7 +2728,56 @@ const COUNTRY_TAX_PROFILES = {
   "Japão":          { label: "Shotokuzei (Japão)", taxMult: 0.96, livingCostMult: 1.22, bankRate: 0.010, summary: "Estabilidade económica · Juros muito baixos" }
 };
 
+/* =========================================
+   MODO PRISÃO (REALIDADE SEPARADA)
+========================================= */
+const PRISON_FACILITIES = {
+  "Portugal":       "Estabelecimento Prisional de Monsanto",
+  "Espanha":        "Centro Penitenciario de Soto del Real",
+  "França":         "Maison d'Arrêt de la Santé",
+  "Reino Unido":    "HMP Belmarsh Penitentiary",
+  "Alemanha":       "Justizvollzugsanstalt Tegel",
+  "Suíça":          "Justizvollzugsanstalt Pöschwies",
+  "Estados Unidos": "Federal Correctional Complex",
+  "Brasil":         "Penitenciária Estadual de Segurança Máxima",
+  "Japão":          "Fuchu Correctional Facility"
+};
 
+const PRISON_FACTIONS = [
+  { id: "veterans", name: "Os Veteranos", icon: "🦅", desc: "Reclusos antigos que impõem respeito e protegem membros de agressões no pátio.", respectBonus: 18, behaviorPenalty: 6, escapeBonus: 0.06 },
+  { id: "syndicate", name: "Sindicato do Bloco", icon: "🕶️", desc: "Controlam o contrabando interno e dão acesso mais barato a itens de fuga.", respectBonus: 24, behaviorPenalty: 14, escapeBonus: 0.14 },
+  { id: "church", name: "Grupo de Reabilitação", icon: "🕊️", desc: "Foco em leitura, disciplina e cartas de recomendação para liberdade condicional.", respectBonus: -5, behaviorPenalty: -14, escapeBonus: 0 }
+];
 
+const PRISON_COMMISSARY_ITEMS = [
+  { id: "supplements", name: "Refeição Extra & Proteína", icon: "🥫", cost: 45, type: "consumable", desc: "Melhora saúde (+12%) e moral (+8%) imediatamente.", health: 12, happiness: 8, behavior: 0 },
+  { id: "law_books", name: "Manuais de Direito & Estudo", icon: "📘", cost: 75, type: "consumable", desc: "Aumenta o bom comportamento (+10%) e ajuda nos recursos.", health: 0, happiness: 5, behavior: 10 },
+  { id: "cell_radio", name: "Rádio Portátil de Cela", icon: "📻", cost: 130, type: "gear", desc: "Item permanente na cela: protege a moral (+4% por período).", passiveHappiness: 4 },
+  { id: "metal_file", name: "Lima Metálica (Contrabando)", icon: "🪚", cost: 280, type: "escape", contraband: true, escapeBonus: 0.16, desc: "Aumenta +16% na hipótese de fuga. Risco se os guardas fizerem rusga!" },
+  { id: "sewer_map", name: "Planta das Condutas (Contrabando)", icon: "🗺️", cost: 420, type: "escape", contraband: true, escapeBonus: 0.20, desc: "Aumenta +20% na hipótese de fuga pelas condutas de serviço." },
+  { id: "guard_uniform", name: "Farda de Guarda (Contrabando)", icon: "🧥", cost: 650, type: "escape", contraband: true, escapeBonus: 0.24, desc: "Disfarce raro: +24% de hipótese de fuga. Risco alto nas buscas." }
+];
 
+const PRISON_INMATE_CRIMES = [
+  "Assalto à Mão Armada", "Fraude Financeira", "Contrabando Internacional",
+  "Fuga ao Fisco", "Furto Qualificado", "Ofensa à Integridade Física",
+  "Tráfico de Bens Roubados", "Cibercrime Bancário"
+];
+
+/* =========================================
+   TELEMÓVEL INTERATIVO — MODELOS & FUNDOS
+========================================= */
+const PHONE_MODELS = [
+  { id: "star_mini", name: "StarPhone Mini", price: 0, frameLabel: "Alumínio Grafite", fameBonus: 0, desc: "Modelo base compacto, fiável para chamadas, mensagens e apps essenciais." },
+  { id: "star_15", name: "StarPhone 15", price: 790, frameLabel: "Alumínio Azul-Noite", fameBonus: 1, desc: "Ecrã OLED brilhante e câmara dupla com fotos mais nítidas." },
+  { id: "star_pro", name: "StarPhone Pro Titânio", price: 1290, frameLabel: "Titânio Escovado", fameBonus: 2, desc: "Moldura em titânio premium e câmara pro que aumenta o alcance no InstaStar." },
+  { id: "star_ultra", name: "StarPhone Gold Ultra", price: 2150, frameLabel: "Titânio Dourado", fameBonus: 4, desc: "Topo de gama de luxo com acabamento dourado e prestígio máximo." }
+];
+
+const PHONE_WALLPAPERS = [
+  { id: "midnight", name: "Oceano Noturno", css: "linear-gradient(160deg, #0f172a 0%, #1d4ed8 52%, #0ea5e9 100%)" },
+  { id: "sunset", name: "Horizonte Dourado", css: "linear-gradient(160deg, #1e1b4b 0%, #9d174d 48%, #f59e0b 100%)" },
+  { id: "alpine", name: "Ardósia Alpina", css: "linear-gradient(160deg, #111827 0%, #334155 55%, #64748b 100%)" },
+  { id: "emerald", name: "Brisa Esmeralda", css: "linear-gradient(160deg, #064e3b 0%, #0f766e 50%, #34d399 100%)" }
+];
 

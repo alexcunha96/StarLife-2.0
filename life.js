@@ -309,7 +309,9 @@ function processCareerYear() {
 
   // Reforma automática aos 67 anos
   if (player.age >= 67) {
-    const pension = Math.max(6000, Math.round(player.salary * 0.65));
+    const countryFactor = typeof getCountrySalaryFactor === "function" ? getCountrySalaryFactor() : 1;
+    const minPension = Math.round((9600 * countryFactor) / 100) * 100;
+    const pension = Math.max(minPension, Math.round(player.salary * 0.65));
     player.retired = true;
     player.job = "Reformado/a";
     player.employer = "";
@@ -2302,9 +2304,11 @@ function openIntimacyProtectionModal(person, { isCasual = false, onComplete = nu
     const notifications = [];
 
     if (!useProtection) {
-      // 50/50 para gravidez (teste positivo agora, nascimento em 9 meses)
-      if (targetPerson.sex !== player.sex && !player.hadChildThisYear && !player.pendingPregnancy && player.age <= 45 && targetPerson.age <= 45) {
-        if (Math.random() < 0.5) {
+      // Fertilidade biológica realista: mulheres até aos 49 anos (declínio gradual após 35);
+      // homens mantêm fertilidade até idades avançadas (declínio gradual após os 50/60/70).
+      if (targetPerson.sex !== player.sex && !player.hadChildThisYear && !player.pendingPregnancy) {
+        const pregChance = getBiologicalPregnancyChance(player, targetPerson);
+        if (pregChance > 0 && Math.random() < pregChance) {
           player.hadChildThisYear = true;
           player.pendingPregnancy = {
             partnerId: targetPerson.id,
@@ -2399,9 +2403,42 @@ const SPARK_BIOS = [
   "Sem pressas, mas com vontade de conhecer alguém interessante."
 ];
 
+function getBiologicalPregnancyChance(personA, personB) {
+  if (!personA || !personB) return 0;
+  if (!personA.sex || !personB.sex || personA.sex === personB.sex) return 0;
+  const female = personA.sex === "Feminino" ? personA : personB.sex === "Feminino" ? personB : null;
+  const male = personA.sex === "Masculino" ? personA : personB.sex === "Masculino" ? personB : null;
+  if (!female || !male) return 0;
+
+  const fAge = Number(female.age) || 0;
+  const mAge = Number(male.age) || 0;
+  if (fAge < 18 || mAge < 18) return 0;
+
+  // Mulher: pico 18–34, declínio 35–49, menopausa aos 50+
+  let femaleBase = 0;
+  if (fAge <= 34) femaleBase = 0.52;
+  else if (fAge <= 39) femaleBase = 0.34;
+  else if (fAge <= 44) femaleBase = 0.16;
+  else if (fAge <= 49) femaleBase = 0.05;
+  else return 0;
+
+  // Homem: fertilidade mantém-se até idades muito mais avançadas (declínio suave após os 50)
+  let maleMult = 1.0;
+  if (mAge <= 45) maleMult = 1.0;
+  else if (mAge <= 59) maleMult = 0.88;
+  else if (mAge <= 69) maleMult = 0.72;
+  else if (mAge <= 79) maleMult = 0.52;
+  else if (mAge <= 89) maleMult = 0.30;
+  else maleMult = 0.12;
+
+  return femaleBase * maleMult;
+}
+
 function buildSparkProfile(sex) {
   const player = game.player;
-  const age = clamp(player.age + randomNumber(-6, 7), 18, 75);
+  const widerYoungerRange = player.sex === "Masculino" && sex === "Feminino" && player.age >= 42;
+  const minDelta = widerYoungerRange ? -Math.min(24, Math.max(10, player.age - 24)) : -6;
+  const age = clamp(player.age + randomNumber(minDelta, 7), widerYoungerRange ? 21 : 18, 75);
   const name = generateName(sex);
   const surname = randomFrom(sampleSurnames);
   const id = createId("faisca");
@@ -2418,6 +2455,10 @@ function buildSparkProfile(sex) {
 }
 
 function openSparkDatingApp() {
+  if (typeof openPhoneApp === "function") {
+    openPhoneApp("faisca");
+    return;
+  }
   const player = game.player;
   if (player.prisonYears > 0) { showToast("Indisponível enquanto estás na prisão."); return; }
   if (player.age < 18) { showToast("App Faísca disponível apenas a partir dos 18 anos."); return; }
@@ -2660,41 +2701,196 @@ function completeWedding(memberId, venueId, regimeId) {
   renderGame();
 }
 
-function adoptChildWithPartner(memberId) {
-  const player = game.player;
-  const partner = findPersonById(memberId);
-  if (!partner || !partner.alive) return;
-  if (player.age < 18) { showToast("Precisas de ter pelo menos 18 anos."); return; }
-  if (player.hadChildThisYear) { showToast("Já tiveste ou adotaste um/a filho/a este ano."); return; }
-  if (partner.relationship < 50) { showToast("A relação precisa de estar em pelo menos 50%."); return; }
+const ADOPTION_AGE_OPTIONS = [
+  { id: "baby", icon: "👶", label: "Bebé (0–1 ano)", minAge: 0, maxAge: 1, fee: 3500 },
+  { id: "child", icon: "🧒", label: "Criança (2–6 anos)", minAge: 2, maxAge: 6, fee: 2400 },
+  { id: "school", icon: "🎒", label: "Escolar (7–12 anos)", minAge: 7, maxAge: 12, fee: 1600 }
+];
 
-  const childSex = Math.random() < 0.5 ? "Feminino" : "Masculino";
-  const childName = generateName(childSex);
+function openAdoptionCenterModal(partnerId = null) {
+  const player = game?.player;
+  if (!player) return;
+  if (player.prisonYears > 0) {
+    showToast("Não podes iniciar um processo de adoção enquanto cumpres pena de prisão.");
+    return;
+  }
+  if (player.age < 21) {
+    showToast("A adoção legal está disponível a partir dos 21 anos.");
+    return;
+  }
+  if (player.criminalRecord) {
+    showToast("A agência exige registo criminal limpo para adotar. Podes limpá-lo em Carreira › Emprego.");
+    return;
+  }
+  if (player.hadChildThisYear) {
+    showToast("Já tiveste ou adotaste um/a filho/a este ano. Aguarda pelo próximo ano.");
+    return;
+  }
+
+  const officialPartner = partnerId
+    ? findPersonById(partnerId)
+    : (game.family || []).find(f => f.alive && ["Esposa", "Marido", "Cônjuge", "Namorada", "Namorado"].includes(f.relation));
+  const partnerEligible = Boolean(officialPartner && officialPartner.alive && officialPartner.age >= 18 && (officialPartner.relationship || 0) >= 50);
+
+  let selectedAgeId = "baby";
+  let selectedSex = "random";
+  let adoptWithPartner = partnerEligible && Boolean(partnerId || officialPartner);
+
+  const modal = $("customModal");
+  if (!modal) return;
+
+  const renderModal = () => {
+    const ageOpt = ADOPTION_AGE_OPTIONS.find(o => o.id === selectedAgeId) || ADOPTION_AGE_OPTIONS[0];
+    const currentNameVal = $("adoptionChildNameInput")?.value || "";
+    modal.innerHTML = `
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Agência de Adoção">
+        <h3>🏛️ Agência de Adoção</h3>
+        <p class="muted" style="margin: 4px 0 10px;">Adota uma criança como pai/mãe singular ou em casal. Processo 100% legal e reconhecido para herança e família.</p>
+
+        ${officialPartner && officialPartner.alive ? `
+          <div class="input-group">
+            <label>Candidatura</label>
+            <div class="biz-chip-row">
+              <button type="button" class="biz-seg-btn${!adoptWithPartner ? " active" : ""}" data-adopt-mode="single">👤 Individual</button>
+              <button type="button" class="biz-seg-btn${adoptWithPartner ? " active" : ""}" data-adopt-mode="couple" ${!partnerEligible ? "disabled" : ""}>💑 Com ${escapeHTML(officialPartner.name)}</button>
+            </div>
+            ${!partnerEligible ? `<small class="muted">Relação com ${escapeHTML(officialPartner.name)} precisa de estar ≥ 50% para adoção em casal.</small>` : ""}
+          </div>
+        ` : `<p class="muted" style="font-size:0.8rem; margin-bottom:8px;">📋 Candidatura individual (pai/mãe singular).</p>`}
+
+        <div class="input-group">
+          <label>Faixa Etária da Criança</label>
+          <div class="button-list">
+            ${ADOPTION_AGE_OPTIONS.map(opt => `
+              <button type="button" class="secondary-btn full-width${opt.id === selectedAgeId ? " active-toggle" : ""}" data-adopt-age="${opt.id}" style="display:flex; justify-content:space-between; align-items:center;">
+                <span>${opt.icon} ${escapeHTML(opt.label)}</span>
+                <strong>${money(opt.fee)}</strong>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label>Preferência de Sexo</label>
+          <div class="biz-chip-row">
+            <button type="button" class="biz-seg-btn${selectedSex === "random" ? " active" : ""}" data-adopt-sex="random">🎲 Aleatório</button>
+            <button type="button" class="biz-seg-btn${selectedSex === "Feminino" ? " active" : ""}" data-adopt-sex="Feminino">👧 Menina</button>
+            <button type="button" class="biz-seg-btn${selectedSex === "Masculino" ? " active" : ""}" data-adopt-sex="Masculino">👦 Menino</button>
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label>Nome Próprio (Opcional — deixa vazio para gerar)</label>
+          <input type="text" id="adoptionChildNameInput" maxlength="24" placeholder="Ex: Sofia, Martim..." value="${escapeHTML(currentNameVal)}">
+        </div>
+
+        <div class="info-row"><span>Taxas Legais & Processo</span><strong>${money(ageOpt.fee)}</strong></div>
+        <div class="info-row"><span>Saldo Disponível</span><strong>${money(player.bank)}</strong></div>
+
+        <div class="modal-buttons" style="margin-top: 10px;">
+          <button type="button" class="primary-btn full-width" id="confirmAdoptionBtn">👶 Concluir Adoção (${money(ageOpt.fee)})</button>
+          <button type="button" class="secondary-btn full-width" onclick="closeCustomModal()">Cancelar</button>
+        </div>
+      </div>
+    `;
+    modal.classList.remove("hidden");
+
+    modal.querySelectorAll("[data-adopt-mode]").forEach(btn => {
+      btn.onclick = () => {
+        adoptWithPartner = btn.dataset.adoptMode === "couple" && partnerEligible;
+        renderModal();
+      };
+    });
+    modal.querySelectorAll("[data-adopt-age]").forEach(btn => {
+      btn.onclick = () => {
+        selectedAgeId = btn.dataset.adoptAge;
+        renderModal();
+      };
+    });
+    modal.querySelectorAll("[data-adopt-sex]").forEach(btn => {
+      btn.onclick = () => {
+        selectedSex = btn.dataset.adoptSex;
+        renderModal();
+      };
+    });
+    $("confirmAdoptionBtn").onclick = () => {
+      const customName = ($("adoptionChildNameInput")?.value || "").trim().slice(0, 24);
+      confirmAdoptChild({
+        ageOptId: selectedAgeId,
+        sexChoice: selectedSex,
+        customName,
+        partner: adoptWithPartner && partnerEligible ? officialPartner : null
+      });
+    };
+  };
+
+  renderModal();
+}
+
+function confirmAdoptChild({ ageOptId = "baby", sexChoice = "random", customName = "", partner = null } = {}) {
+  const player = game?.player;
+  if (!player) return false;
+  if (player.prisonYears > 0 || player.age < 21 || player.criminalRecord || player.hadChildThisYear) {
+    showToast("Não cumpres os requisitos para concluir a adoção neste momento.");
+    return false;
+  }
+  const ageOpt = ADOPTION_AGE_OPTIONS.find(o => o.id === ageOptId) || ADOPTION_AGE_OPTIONS[0];
+  if (player.bank < ageOpt.fee) {
+    showToast(`Precisas de ${money(ageOpt.fee)} para pagar as taxas legais de adoção.`);
+    return false;
+  }
+
+  player.bank -= ageOpt.fee;
+  const childSex = sexChoice === "Feminino" || sexChoice === "Masculino"
+    ? sexChoice
+    : (Math.random() < 0.5 ? "Feminino" : "Masculino");
+  const childName = customName || generateName(childSex);
+  const childAge = randomNumber(ageOpt.minAge, ageOpt.maxAge);
+
   const child = createFamilyMember({
     name: childName,
     surname: player.surname,
     relation: childSex === "Feminino" ? "Filha" : "Filho",
-    age: 0,
+    age: childAge,
     sex: childSex,
     maritalStatus: "",
-    relationship: 95,
+    relationship: randomNumber(86, 96),
     preferredSkin: player.avatarCustom?.skinTone
   });
+  child.adopted = true;
+  child.adoptedYear = game.year || new Date().getFullYear();
+
   player.hadChildThisYear = true;
   game.family.push(child);
   player.happiness = clamp(player.happiness + 14);
-  addEvent(`Tu e ${partner.name} adotaram o/a vosso/a ${child.relation.toLowerCase()}, ${childName}! 👶`, "positive");
-  showToast(`Bem-vindo/a ${childName}!`);
+  if (partner && partner.alive) {
+    partner.relationship = clamp((partner.relationship || 60) + 10);
+  }
+  if (typeof unlockTrophy === "function") unlockTrophy("parent");
+
+  const ageLabel = childAge === 0 ? "recém-nascido/a" : `${childAge} ${childAge === 1 ? "ano" : "anos"}`;
+  addFinanceEvent(`Processo legal de adoção (${childName}): -${money(ageOpt.fee)}.`);
+  addEvent(
+    partner
+      ? `👶 Tu e ${partner.name} adotaram ${childName} ${player.surname} (${child.relation.toLowerCase()}, ${ageLabel})!`
+      : `👶 Adotaste ${childName} ${player.surname} (${child.relation.toLowerCase()}, ${ageLabel})!`,
+    "positive"
+  );
+  showToast(`Bem-vindo/a à família, ${childName}! 👶`);
   closeCustomModal();
   saveGame();
   renderGame();
+  return true;
+}
+
+function adoptChildWithPartner(memberId) {
+  openAdoptionCenterModal(memberId);
 }
 
 function processFamilyPeriod(stepMonths = 12) {
   if (!game || !Array.isArray(game.family)) return [];
   const months = Math.max(1, Number(stepMonths) || 12);
   const ratio = months / 12;
-  let childSupport = 0;
   const periodNotices = [];
 
   // Contagem decrescente de gravidez em curso (9 meses)
@@ -2739,9 +2935,7 @@ function processFamilyPeriod(stepMonths = 12) {
       member.relationship = clamp(member.relationship - randomNumber(0, 2));
     }
 
-    if ((member.relation === "Filho" || member.relation === "Filha") && member.age < 18) {
-      childSupport += 1800 * ratio;
-    }
+    // Nota: as despesas base de filhos menores já são contabilizadas de forma discriminada em calcAnnualLivingCostBreakdown (Banco)
 
     if (member.sti && !member.stiKnown && !isPastPerson(member) && Math.random() < 0.45 * ratio) {
       member.stiKnown = true;
@@ -2767,26 +2961,263 @@ function processFamilyPeriod(stepMonths = 12) {
     addEvent(`⚠️ ${officialPartner.name} descobriu mensagens tuas com ${discoveredLover.name}!`, "negative");
   }
 
-  const roundedSupport = Math.round(childSupport);
-  if (roundedSupport > 0) {
-    game.player.bank -= roundedSupport;
-    addFinanceEvent(`Despesas com filhos (${months}m): -${money(roundedSupport)}.`);
+  return periodNotices;
+}
+
+function buildParentStarterProperty(country, city, tier) {
+  const tierPools = {
+    modest: [
+      { title: "Apartamento T1 Familiar", type: "apt_small", baseVal: 115000 },
+      { title: "Casa de Aldeia Tradicional", type: "house_small", baseVal: 135000 }
+    ],
+    middle: [
+      { title: "Apartamento T3 da Família", type: "apt_large", baseVal: 245000 },
+      { title: "Moradia Geminada Familiar", type: "house_med", baseVal: 310000 }
+    ],
+    upper: [
+      { title: "Moradia Moderna com Jardim", type: "house_villa", baseVal: 620000 },
+      { title: "Apartamento Duplex Premium", type: "penthouse", baseVal: 540000 }
+    ],
+    wealthy: [
+      { title: "Quinta & Mansão de Família", type: "mansion", baseVal: 1650000 },
+      { title: "Penthouse Panorâmica de Luxo", type: "penthouse", baseVal: 1280000 }
+    ]
+  };
+  const pick = randomFrom(tierPools[tier] || tierPools.middle);
+  const priceFactor = typeof getPriceFactor === "function" ? getPriceFactor() : 1;
+  const variance = 0.88 + Math.random() * 0.28;
+  const val = Math.round((pick.baseVal * priceFactor * variance) / 1000) * 1000;
+  return {
+    id: createId("pprop"),
+    title: pick.title,
+    type: pick.type,
+    address: `${city}, ${country}`,
+    country,
+    city,
+    value: val,
+    originalValue: val,
+    status: "vacation",
+    mortgageRemaining: 0,
+    mortgageMonthly: 0,
+    rentalIncomeAnnual: Math.round(val * 0.048),
+    maintenanceAnnual: Math.round(val * 0.008),
+    vacant: false,
+    tenant: null,
+    managedByAgency: false
+  };
+}
+
+function buildParentStarterVehicle(tier) {
+  if (typeof availableCars === "undefined" || !availableCars.length) return null;
+  const allowedTiers = tier === "wealthy"
+    ? ["luxury", "exotic"]
+    : tier === "upper"
+      ? ["mid", "luxury"]
+      : tier === "middle"
+        ? ["common", "mid"]
+        : ["common"];
+  const pool = availableCars.filter(c => allowedTiers.includes(c.tier));
+  const tpl = randomFrom(pool.length ? pool : availableCars);
+  const ageYears = randomNumber(1, 8);
+  const dep = Math.max(0.42, 1 - ageYears * 0.06);
+  const val = Math.max(2500, Math.round((tpl.price * dep) / 100) * 100);
+  const colorOpts = typeof getVehicleColorOptions === "function" ? getVehicleColorOptions("car", tpl) : [];
+  const chosen = colorOpts.length ? randomFrom(colorOpts) : { name: tpl.colorName || "Cinzento", hex: tpl.color || "#475569", src: null };
+  return {
+    id: createId("pveh"),
+    templateId: tpl.id,
+    name: `${tpl.brand} ${tpl.name}`,
+    brand: tpl.brand,
+    model: tpl.name,
+    type: "car",
+    reqLicense: tpl.reqLicense || "carB",
+    chauffeurSpec: Boolean(tpl.chauffeurSpec),
+    tier: tpl.tier || "common",
+    visual: tpl.visual,
+    color: chosen.hex,
+    colorName: chosen.name,
+    imageSrc: chosen.src || null,
+    km: ageYears * randomNumber(9000, 16000),
+    hoursUsed: 0,
+    condition: randomNumber(78, 96),
+    insuranceTier: "basic",
+    inspectionDue: false,
+    monthsSinceInspection: 0,
+    value: val,
+    originalValue: tpl.price,
+    ageMonths: ageYears * 12,
+    isClassic: tpl.tier === "exotic" || tpl.tier === "luxury",
+    annualCost: tpl.annualCost || 900,
+    loanRemaining: 0,
+    loanMonthlyPayment: 0,
+    loanMonthsLeft: 0
+  };
+}
+
+function ensureParentsWealthInitialized() {
+  if (!game || !Array.isArray(game.family)) return;
+  const parents = game.family.filter(f => f && (f.relation === "Pai" || f.relation === "Mãe") && f.estateInitialized !== true);
+  if (parents.length === 0) return;
+
+  const roll = Math.random();
+  const familyTier = roll < 0.30 ? "modest" : roll < 0.70 ? "middle" : roll < 0.92 ? "upper" : "wealthy";
+  const country = game.player?.country || "Portugal";
+  const city = game.player?.city || "Lisboa";
+  const priceFactor = typeof getPriceFactor === "function" ? getPriceFactor() : 1;
+
+  parents.forEach((p, idx) => {
+    let baseCash = 10000;
+    if (familyTier === "modest") baseCash = randomNumber(4500, 22000);
+    else if (familyTier === "middle") baseCash = randomNumber(26000, 95000);
+    else if (familyTier === "upper") baseCash = randomNumber(115000, 420000);
+    else baseCash = randomNumber(520000, 2200000);
+
+    p.wealth = Math.round((baseCash * priceFactor) / 500) * 500;
+    p.familyWealthTier = familyTier;
+    p.ownedProperties = Array.isArray(p.ownedProperties) ? p.ownedProperties : [];
+    p.ownedVehicles = Array.isArray(p.ownedVehicles) ? p.ownedVehicles : [];
+
+    // Casa de família (pelo menos 1 nos patamares médio/alto/rico; ricos podem ter ambos)
+    const houseChance = idx === 0
+      ? (familyTier === "modest" ? 0.35 : familyTier === "middle" ? 0.72 : 0.95)
+      : (familyTier === "wealthy" ? 0.65 : familyTier === "upper" ? 0.35 : 0.12);
+    if (p.ownedProperties.length === 0 && Math.random() < houseChance) {
+      p.ownedProperties.push(buildParentStarterProperty(p.country || country, p.city || city, familyTier));
+    }
+
+    // Carro pessoal do pai/mãe
+    const carChance = familyTier === "modest" ? 0.45 : familyTier === "middle" ? 0.78 : 0.95;
+    if (p.ownedVehicles.length === 0 && Math.random() < carChance) {
+      const car = buildParentStarterVehicle(familyTier);
+      if (car) p.ownedVehicles.push(car);
+    }
+
+    p.estateInitialized = true;
+  });
+}
+
+function getFamilyMemberTotalEstate(member) {
+  if (!member) return 0;
+  const cash = Math.max(0, Number(member.wealth) || 0);
+  const propsVal = (member.ownedProperties || []).reduce((acc, p) => acc + Math.max(0, Number(p.value) || 0), 0);
+  const vehsVal = (member.ownedVehicles || []).reduce((acc, v) => acc + Math.max(0, Number(v.value) || 0), 0);
+  return Math.round(cash + propsVal + vehsVal);
+}
+
+function settleParentInheritance(parent) {
+  if (!game || !parent) return;
+  if (parent.relation !== "Pai" && parent.relation !== "Mãe") return;
+
+  const liquid = Math.max(0, Math.round(Number(parent.wealth) || 0));
+  const props = Array.isArray(parent.ownedProperties) ? parent.ownedProperties : [];
+  const vehs = Array.isArray(parent.ownedVehicles) ? parent.ownedVehicles : [];
+  if (liquid <= 0 && props.length === 0 && vehs.length === 0) return;
+
+  const livingSiblings = (game.family || []).filter(f => f && f.alive && (f.relation === "Irmão" || f.relation === "Irmã"));
+  const heirsCount = 1 + livingSiblings.length;
+  const cashShare = Math.round(liquid / heirsCount);
+
+  if (cashShare > 0) {
+    game.player.bank += cashShare;
+    addFinanceEvent(`Herança de ${parent.name} (${parent.relation}): +${money(cashShare)}.`);
   }
 
-  return periodNotices;
+  game.properties ??= [];
+  const hasPrimary = game.properties.some(p => p.status === "primary");
+  const inheritedPropNames = [];
+  props.forEach((p, idx) => {
+    const inheritedProp = {
+      ...p,
+      id: createId("prop"),
+      status: (!hasPrimary && idx === 0) ? "primary" : "vacation",
+      mortgageRemaining: 0,
+      mortgageMonthly: 0
+    };
+    game.properties.push(inheritedProp);
+    inheritedPropNames.push(inheritedProp.title);
+  });
+
+  game.vehicles ??= [];
+  const inheritedVehNames = [];
+  vehs.forEach(v => {
+    const inheritedVeh = {
+      ...v,
+      id: createId("veh"),
+      loanRemaining: 0,
+      loanMonthlyPayment: 0,
+      loanMonthsLeft: 0
+    };
+    game.vehicles.push(inheritedVeh);
+    inheritedVehNames.push(inheritedVeh.name);
+  });
+
+  parent.wealth = 0;
+  parent.ownedProperties = [];
+  parent.ownedVehicles = [];
+
+  const parts = [];
+  if (cashShare > 0) parts.push(`${money(cashShare)} em conta${heirsCount > 1 ? ` (dividido por ${heirsCount} herdeiros)` : ""}`);
+  if (inheritedPropNames.length > 0) parts.push(`🏠 ${inheritedPropNames.join(", ")}`);
+  if (inheritedVehNames.length > 0) parts.push(`🚘 ${inheritedVehNames.join(", ")}`);
+  if (parts.length > 0) {
+    addEvent(`📜 Herança de ${parent.name} (${parent.relation}): recebeste ${parts.join(" · ")}.`, "positive");
+  }
 }
 
 function processFamilyAgingYear() {
   if (!game || !Array.isArray(game.family)) return;
+  ensureParentsWealthInitialized();
   const agedIds = new Set();
   game.family.forEach(member => {
     if (!member.alive) return;
     agedIds.add(member.id);
     member.age += 1;
+    // Evolução suave do património dos pais vivos
+    if ((member.relation === "Pai" || member.relation === "Mãe") && member.alive) {
+      if (member.age < 66 && (Number(member.wealth) || 0) > 0) {
+        member.wealth = Math.round(member.wealth * (1.02 + Math.random() * 0.025));
+      }
+      (member.ownedProperties || []).forEach(p => {
+        p.value = Math.round((Number(p.value) || 100000) * 1.02);
+      });
+    }
+    if ((member.relation === "Filho" || member.relation === "Filha") && member.alive) {
+      if (member.privateSchool && member.age >= 7 && member.age <= 17 && Math.random() < 0.35) {
+        member.relationship = clamp((member.relationship || 60) + 3);
+        game.player.happiness = clamp(game.player.happiness + 2);
+        addEvent(`🎓 ${member.name} destacou-se no quadro de honra do colégio privado!`, "positive");
+      } else if (member.age === 18) {
+        addEvent(`🎂 ${member.name} fez 18 anos! Já podes ajudar na carta de condução, 1.º carro ou convidá-lo/a para trabalhar na tua empresa.`, "positive");
+      } else if (member.age === 22) {
+        const boost = member.privateSchool ? " com distinção" : "";
+        addEvent(`🎓 ${member.name} concluiu os estudos superiores${boost}!`, "positive");
+      }
+      if ((Number(member.allowanceAnnual) || 0) > 0 && member.age < 26) {
+        member.relationship = clamp((member.relationship || 60) + 2);
+      }
+    }
     if (member.age >= member.maxAge && Math.random() < 0.25) {
       member.alive = false;
+      if (member.inCurrentBiz) {
+        member.inCurrentBiz = false;
+        (game.businesses || []).forEach(b => {
+          if (!Array.isArray(b.employees)) return;
+          const prevLen = b.employees.length;
+          b.employees = b.employees.filter(e => e.id !== member.id);
+          if (b.employees.length !== prevLen) {
+            b.staff = b.employees.length;
+            if (typeof calcBusinessAnnualMetrics === "function") {
+              b.yearlyProfit = calcBusinessAnnualMetrics(b).netAnnual;
+            }
+            if (typeof appendBusinessOpsLog === "function") {
+              appendBusinessOpsLog(b, `🕯️ ${member.name} faleceu e deixou a equipa da empresa.`, "negative");
+            }
+          }
+        });
+      }
       game.player.happiness = clamp(game.player.happiness - 18);
       addEvent(`🕯️ O teu/tua ${member.relation.toLowerCase()}, ${member.name} ${member.surname}, faleceu aos ${member.age} anos.`, "negative");
+      settleParentInheritance(member);
     }
   });
 
@@ -2824,6 +3255,20 @@ function handleCountryRelocation(prevCountry, newCountry) {
       p.status = "rented_out";
     }
   });
+  // Cancelar subscrições presenciais de desporto no país anterior
+  if (game.sports && game.sports.subscriptions) {
+    const subKeys = Object.keys(game.sports.subscriptions);
+    if (subKeys.length > 0) {
+      game.sports.subscriptions = {};
+      addEvent(`🏅 Cancelaste ${subKeys.length} subscrição(ões) desportiva(s) locais ao mudar de ${prevCountry} para ${newCountry}.`, "neutral");
+    }
+  }
+  if ((game.pets || []).length > 0) {
+    addEvent(`🐾 Trataste da documentação veterinária e levaste os teus animais contigo para ${newCountry}.`, "neutral");
+  }
+  if (typeof generateVehicleMarket === "function") {
+    generateVehicleMarket();
+  }
 }
 
 function elopeWithLover(memberId) {
@@ -3216,6 +3661,13 @@ function endRomanticRelation(memberId) {
           addEvent(`⚖️ Divórcio em regime de ${regLbl}: pagaste ${money(split)} na partilha.`, "negative");
         }
         game.player.maritalRegime = null;
+        const minorChildren = (game.family || []).filter(f => f.alive && (f.relation === "Filho" || f.relation === "Filha") && (Number(f.age) || 0) < 18);
+        if (minorChildren.length > 0) {
+          const monthlyIncome = Math.max(1200, Math.round((game.player.salary || 16000) / 12));
+          const support = Math.max(150, Math.min(Math.round(monthlyIncome * 0.24), minorChildren.length * 220));
+          game.player.childSupportMonthly = support;
+          addEvent(`⚖️ Tribunal fixou pensão de alimentos de ${money(support)}/mês pelos ${minorChildren.length} filho(s) menor(es).`, "negative");
+        }
         addLocalNews({
           category: "💔 Sociedade",
           tone: "neutral",
@@ -3360,6 +3812,23 @@ function getPhoneMoodBadgeInfo(mood = "neutral") {
   return map[mood] || map.neutral;
 }
 
+function getPhoneRoleProfile(member) {
+  ensurePersonStats(member);
+  const rel = member.relation || "";
+  if (["Pai", "Mãe", "Avô", "Avó", "Padrasto", "Madrasta"].includes(rel)) return "parent";
+  if (["Filho", "Filha", "Enteado", "Enteada", "Neto", "Neta"].includes(rel)) return "child";
+  if (["Irmão", "Irmã", "Primo", "Prima", "Tio", "Tia"].includes(rel)) return "sibling";
+  if (["Namorado", "Namorada", "Esposa", "Marido", "Cônjuge", "Amante"].includes(rel)) return "romantic";
+  if (isTeacherPerson(member)) return "teacher";
+  if (isBossPerson(member)) return "boss";
+  if (isEmployeePerson(member)) return "employee";
+  if (member.workRole === "colleague") return "colleague";
+  if (member.schoolRole === "student") return "student";
+  const isAbroad = (member.country || game?.player?.country) !== game?.player?.country;
+  if (isAbroad) return "abroad";
+  return "friend";
+}
+
 function getAvailablePhoneIntents(member, player) {
   ensurePersonStats(member);
   const isBlood = isBloodFamily(member);
@@ -3368,18 +3837,33 @@ function getAvailablePhoneIntents(member, player) {
   const isRomantic = ["Namorado", "Namorada", "Esposa", "Marido", "Cônjuge", "Amante"].includes(member.relation);
   const isPast = isPastPerson(member);
   const mood = member.phoneContext?.mood || "neutral";
+  const roleProfile = getPhoneRoleProfile(member);
 
   const intents = [{ id: "casual", label: "💬 Casual" }];
+
+  if (isBlood) {
+    intents.push({ id: "plans", label: "🍽️ Planos" });
+    if (roleProfile === "parent" || roleProfile === "sibling") {
+      intents.push({ id: "advice", label: "💡 Conselho" });
+    }
+    intents.push({ id: "affection", label: "❤️ Carinho" });
+    if (mood === "annoyed" || mood === "guarded") {
+      intents.push({ id: "recover", label: "🤝 Desculpar-se" });
+    }
+    return intents;
+  }
+
+  intents.push({ id: "plans", label: "☕ Planos" });
   if (member.schoolRole || member.wasTeacher) {
     intents.push({ id: "school", label: "📚 Escola" });
   }
   if (member.workRole || member.wasBoss || member.bizId) {
     intents.push({ id: "work", label: "💼 Trabalho" });
   }
-  if (!isBlood && player.age >= 12 && member.age >= 12) {
+  if (player.age >= 12 && member.age >= 12) {
     intents.push({ id: "deep", label: "🔐 Desabafo" });
   }
-  const canFlirt = !isBlood && !isPast && !isRomantic && (
+  const canFlirt = !isPast && !isRomantic && (
     isTeacher
       ? (player.age >= 18)
       : isBoss
@@ -3389,7 +3873,7 @@ function getAvailablePhoneIntents(member, player) {
   if (canFlirt) {
     intents.push({ id: "flirt", label: "😏 Dar em Cima" });
   }
-  const canRomantic = !isBlood && !isPast && (isRomantic || (member.romanticInterest || 0) >= 62);
+  const canRomantic = !isPast && (isRomantic || (member.romanticInterest || 0) >= 62);
   if (canRomantic) {
     intents.push({ id: "romantic", label: "❤️ Romântico" });
   }
@@ -3399,11 +3883,373 @@ function getAvailablePhoneIntents(member, player) {
   return intents;
 }
 
+const CONTEXTUAL_FOLLOWUP_SUGGESTIONS = {
+  photo_follow: {
+    parent: [
+      "Vou mandar já! É aquela das nossas férias há uns anos 😂",
+      "Hahaha até tinhas outro penteado nessa foto! Que memórias boas!",
+      "Um dia destes levo o álbum antigo e vemos tudo com calma!"
+    ],
+    sibling: [
+      "Já te mando! Prepara-te para te rires à gargalhada 😂",
+      "É daquelas fotos que nunca podemos deixar ninguém ver!",
+      "Hahaha éramos mesmo miúdos nessa altura, que nostalgia!"
+    ],
+    default: [
+      "Já te envio! Aposto que nem te lembravas desse momento 😂",
+      "Hahaha está hilariante, guardei logo nos favoritos!",
+      "Temos mesmo de criar mais memórias boas como essa!"
+    ]
+  },
+  plan_time: {
+    parent: [
+      "Combinado! Sábado ao meio-dia dá-te jeito?",
+      "Claro! Posso passar no domingo e levo a sobremesa!",
+      "Esta semana estou um pouco apertado, mas para a próxima vou sem falta!"
+    ],
+    child: [
+      "Combinado! Podes vir no sábado e fazemos o teu prato favorito!",
+      "Por mim ótimo, domingo ao almoço fica marcado!",
+      "Se preferires, combinamos para a semana quando estiveres mais livre."
+    ],
+    romantic: [
+      "Por mim sábado à noite era perfeito ❤️ Escolho eu o sítio!",
+      "Mal posso esperar! Amanhã ao fim do dia dá-te jeito?",
+      "Combinadíssimo! Vai ser só os dois, sem telemóveis 😉"
+    ],
+    teacher: [
+      "Pode ser depois da aula de amanhã, se tiver disponibilidade!",
+      "Sexta-feira ao final da tarde dá-me imenso jeito para conversarmos.",
+      "Obrigado/a pela disponibilidade! Confirmo a hora assim que sair."
+    ],
+    boss: [
+      "Amanhã de manhã tenho total disponibilidade para alinharmos isso.",
+      "Perfeito! Podemos marcar para o final do dia ou amanhã cedo.",
+      "Combinado, levo já os pontos preparados para a reunião!"
+    ],
+    default: [
+      "Por mim sábado à tarde dá imenso jeito! Onde preferes?",
+      "Combinado! Amanhã depois do trabalho bebemos um café.",
+      "Esta semana ando a correr, mas para a próxima marcamos sem falta!"
+    ]
+  },
+  plan_confirmed: {
+    parent: [
+      "Fechado então! Levo uma sobremesa boa para depois do almoço.",
+      "Perfeito, lá estarei! Já agora, está tudo bem de saúde por aí?",
+      "Combinadíssimo! Um grande abraço até lá."
+    ],
+    romantic: [
+      "Conto as horas até te ver ❤️",
+      "Fechado! Prometo que vai ser uma noite inesquecível 😉",
+      "Combinado, meu bem! Beijinho grande até lá."
+    ],
+    default: [
+      "Fechado então! Avisa se precisares que passe para te apanhar.",
+      "Perfeito! Até lá, bom resto de semana!",
+      "Combinadíssimo! Vai saber mesmo bem pôr a conversa em dia."
+    ]
+  },
+  plan_reschedule: {
+    parent: [
+      "Obrigado pela compreensão! Assim que aliviar por aqui aviso logo.",
+      "Para a semana tiro o fim de semana livre só para irmos almoçar.",
+      "Entretanto ligo-te à noite para conversarmos um bocado!"
+    ],
+    default: [
+      "Obrigado/a por perceberes! Na próxima semana compenso-te.",
+      "Assim que tiver a agenda mais leve mando mensagem para marcarmos!",
+      "Combinado, não nos vamos esquecer de marcar isso!"
+    ]
+  },
+  share_update: {
+    parent: [
+      "Por aqui vai tudo bem, muito trabalho mas sempre com saúde!",
+      "Esta semana foi um pouco puxada, mas já estou mais tranquilo.",
+      "Tenho novidades boas! Quando nos virmos conto-te tudo ao pormenor."
+    ],
+    child: [
+      "Por cá tudo ótimo! E tu, como está a correr a tua semana?",
+      "Ando cheio/a de energia, sempre a pensar no que vamos fazer a seguir.",
+      "Tudo tranquilo! Sabes que se precisares de alguma coisa estou sempre aqui."
+    ],
+    romantic: [
+      "O meu dia fica sempre melhor assim que recebo mensagem tua ❤️",
+      "Foi um dia longo, só me apetece estar contigo agora.",
+      "Tudo ótimo, mas já estou com saudades tuas!"
+    ],
+    teacher: [
+      "Por aqui tudo bem, a rever a matéria para estar preparado/a!",
+      "Tem sido uma semana intensa de estudos, mas estou a gostar imenso.",
+      "Tudo ótimo! As suas aulas têm-me motivado bastante."
+    ],
+    boss: [
+      "Tudo a correr bem, focado/a em fechar os objetivos desta semana.",
+      "Semana com bastante ritmo, mas tudo controlado e dentro dos prazos.",
+      "Ótimo! Tenho algumas ideias novas que gostava de partilhar consigo."
+    ],
+    default: [
+      "Por aqui tudo bem! Semana movimentada, mas não me posso queixar.",
+      "Ando a precisar de sair um pouco da rotina — novidades por aí?",
+      "Tudo ótimo! Aconteceram umas coisas giras esta semana, tenho de te contar."
+    ]
+  },
+  celebrate_news: {
+    parent: [
+      "Obrigado pelo apoio de sempre! Este sábado pago eu o almoço para celebrar!",
+      "Fico tão feliz por partilhar isto contigo, valeu mesmo o esforço!",
+      "Ainda nem estou bem a acreditar, mas sinto que estou no caminho certo!"
+    ],
+    default: [
+      "Obrigado/a! Temos mesmo de brindar a isto em breve 🥂",
+      "Fico super feliz que gostes! Deu trabalho mas valeu cada segundo.",
+      "Quando nos encontrarmos conto-te os bastidores todos!"
+    ]
+  },
+  comfort_tired: {
+    parent: [
+      "Tens toda a razão, hoje vou desligar cedo e descansar a sério.",
+      "Obrigado pelas palavras, sabe sempre bem ouvir-te!",
+      "Só preciso mesmo de um fim de semana calmo em família para recarregar."
+    ],
+    romantic: [
+      "Só de falar contigo já me sinto mais leve ❤️",
+      "Preciso mesmo de um abraço teu hoje à noite.",
+      "Obrigado/a por estares sempre aí para mim, fazes toda a diferença."
+    ],
+    default: [
+      "Tens razão, vou abrandar o ritmo hoje à noite!",
+      "Obrigado/a por ouvires, já me sinto um pouco melhor só de desabafar.",
+      "Quando a semana acalmar temos de ir tomar um café para descomprimir."
+    ]
+  },
+  advice_detail: {
+    parent: [
+      "Estou indeciso sobre dar um passo grande na carreira ou jogar pelo seguro.",
+      "Tenho pensado em mudar algumas rotinas e queria a tua visão experiente.",
+      "É sobre finanças e projetos futuros — prefiro sempre ouvir a tua opinião primeiro."
+    ],
+    sibling: [
+      "Estou na dúvida sobre uma decisão importante e precisava da tua sinceridade!",
+      "Achas que devo arriscar numa mudança grande ou esperar mais um pouco?",
+      "Queria desabafar contigo sem filtros, tu conheces-me melhor que ninguém."
+    ],
+    default: [
+      "É uma decisão importante e sinto que precisava de uma segunda opinião honesta.",
+      "Tenho andado a pensar muito no próximo passo da minha vida.",
+      "Obrigado/a por estares disponível para ouvir — conto-te tudo com calma!"
+    ]
+  },
+  advice_thanks: {
+    parent: [
+      "Isso fez-me todo o sentido! Obrigado, tens sempre os melhores conselhos.",
+      "Vou seguir essa ideia, ajudaste-me mesmo a clarear a cabeça!",
+      "Que sorte a minha poder contar contigo nestas alturas ❤️"
+    ],
+    default: [
+      "Faz todo o sentido o que disseste! Obrigado/a pela clareza.",
+      "Ajudaste-me imenso a ver as coisas de outra perspetiva!",
+      "Vou pensar bem nisso hoje. Valeu mesmo!"
+    ]
+  },
+  school_follow: {
+    teacher: [
+      "Excelente, vou rever esse capítulo hoje à noite e trago as dúvidas!",
+      "Obrigado/a pela explicação! Assim fica muito mais fácil acompanhar.",
+      "Posso passar no final da próxima aula para confirmar se fiz bem?"
+    ],
+    default: [
+      "Combinado! Partilho contigo os meus apontamentos ainda hoje.",
+      "Boa! Se estudarmos juntos esta semana vamos arrasar no teste!",
+      "Fechado! A que horas te dá jeito revermos a matéria?"
+    ]
+  },
+  work_follow: {
+    boss: [
+      "Combinado! Envio o ponto de situação atualizado ainda hoje.",
+      "Excelente, vou já dar prioridade a essa frente com a equipa.",
+      "Perfeito! Obrigado/a pelo feedback rápido."
+    ],
+    employee: [
+      "Ótimo trabalho! Continua assim que estamos no caminho certo.",
+      "Perfeito, qualquer bloqueio avisa-me logo para resolvermos juntos.",
+      "Combinado! Na próxima reunião revemos os resultados com calma."
+    ],
+    default: [
+      "Boa! Assim dividimos o trabalho e despachamos isto num instante.",
+      "Combinado! Depois do turno vamos tomar um café para descomprimir.",
+      "Fechado, conta comigo para fechar isso a tempo!"
+    ]
+  },
+  affection_follow: {
+    parent: [
+      "Um abraço enorme! Sabes que estou sempre à distância de uma chamada.",
+      "Também tenho muitas saudades, prometo aparecer aí muito em breve!",
+      "Obrigado por tudo o que sempre fizeste por mim ❤️"
+    ],
+    child: [
+      "Tenho tanto orgulho na pessoa em que te estás a tornar ❤️",
+      "Sabes que podes contar comigo para tudo, sempre!",
+      "Um grande abraço! Vamos combinar algo especial em breve."
+    ],
+    romantic: [
+      "Cada dia gosto ainda mais de ti ❤️",
+      "Já estou a pensar na próxima vez que te vou abraçar.",
+      "És mesmo a melhor parte dos meus dias 😘"
+    ],
+    default: [
+      "Sabe mesmo bem ouvir isso! Que sorte ter-te por perto.",
+      "Igualmente! Amizades assim são raras hoje em dia.",
+      "Um grande abraço! Temos de nos ver em breve."
+    ]
+  },
+  flirt_hot: {
+    teacher: [
+      "Gosto de saber que também pensas nisso fora das aulas 😉",
+      "Se o ambiente ficar discreto, aceitas um café só os dois esta semana?",
+      "Deixaste-me com um sorriso parvo a olhar para o telemóvel..."
+    ],
+    boss: [
+      "Gosto quando deixamos o formalismo de lado 😉",
+      "Que tal continuarmos esta conversa fora do escritório hoje à noite?",
+      "Acho que temos uma química que já não dá para disfarçar..."
+    ],
+    default: [
+      "Com respostas dessas fico ainda com mais vontade de te ver 😉",
+      "Então quando combinamos um encontro só os dois?",
+      "Admito que já estava à espera que alinhasses nesta conversa 🔥"
+    ]
+  },
+  flirt_guarded: {
+    teacher: [
+      "Tens razão, não quero criar qualquer situação desconfortável — respeito-te muito.",
+      "Haha só estava a ser sincero/a, mas prometo manter a calma!",
+      "Tudo bem, prefiro ir devagar e continuar a dar-nos bem."
+    ],
+    default: [
+      "Haha está bem, prometo ir com calma 😉",
+      "Respeito totalmente! Só quis que soubesses que gosto muito de falar contigo.",
+      "Sem pressas — o importante é continuarmos a dar-nos bem!"
+    ]
+  },
+  need_apology: {
+    teacher: [
+      "Peço mesmo desculpa, passei dos limites e respeito-o/a imenso.",
+      "Foi uma mensagem infeliz da minha parte, não volta a acontecer.",
+      "Peço desculpa pelo incómodo — quero manter uma relação de total respeito."
+    ],
+    default: [
+      "Desculpa, exagerei na forma como falei. Não foi por mal!",
+      "Tens toda a razão, peço desculpa se te deixei desconfortável.",
+      "Lamento mesmo! Vamos virar a página e manter o bom ambiente?"
+    ]
+  },
+  deep_follow: {
+    default: [
+      "Sabe tão bem poder falar disto contigo sem me sentir julgado/a.",
+      "E tu? Há alguma coisa que te tenha tirado o sono ultimamente?",
+      "Obrigado/a por estares sempre disponível para ouvir a sério."
+    ]
+  }
+};
+
+const ROLE_STARTERS = {
+  parent: {
+    casual: [
+      "Olá! Como têm sido os teus dias por aí?",
+      "Vi uma foto antiga nossa hoje e ri-me imenso!",
+      "Passei por um sítio que me fez lembrar logo de ti!",
+      "Tudo bem de saúde por aí? Já tinha saudades de falar contigo.",
+      "Como correu a semana? Alguma novidade boa por casa?",
+      "Lembrei-me agora de uma história antiga nossa e deu-me vontade de te mandar mensagem!"
+    ],
+    plans: [
+      "Quando combinamos um almoço de família em breve?",
+      "Posso passar por aí este fim de semana para pormos a conversa em dia?",
+      "Que tal irmos jantar fora juntos um dia destes? Pago eu!",
+      "Se estiveres livre no domingo, passo aí com uma sobremesa!",
+      "Temos de combinar um café ou um passeio juntos esta semana!"
+    ],
+    advice: [
+      "Posso pedir-te um conselho sobre uma decisão importante?",
+      "Queria saber a tua opinião sobre um assunto que me anda a dar voltas à cabeça.",
+      "Como é que costumas lidar quando tens de tomar uma escolha difícil?",
+      "Ando a pensar no futuro e gostava muito de ouvir a tua perspetiva."
+    ],
+    affection: [
+      "Só passei para dizer que tenho muitas saudades e gosto muito de ti ❤️",
+      "Obrigado por todo o apoio que sempre me deste ao longo da vida!",
+      "Um grande abraço daqui! Sinto-me sempre sortudo/a por te ter como família.",
+      "Lembrei-me de ti hoje — espero que estejas a ter um dia tranquilo e feliz!"
+    ]
+  },
+  child: {
+    casual: [
+      "Olá! Como está a correr o teu dia?",
+      "Já comeste bem hoje? Não te esqueças de descansar!",
+      "Vi uma foto antiga tua hoje e fiquei cheio/a de orgulho!",
+      "Tudo a correr bem por aí? Conta-me as novidades!",
+      "Como foi a tua semana? Precisas de alguma coisa?"
+    ],
+    plans: [
+      "Quando vens almoçar cá a casa? Faço o teu prato favorito!",
+      "Que tal combinarmos um passeio ou um jantar juntos no fim de semana?",
+      "Se tiveres tempo esta semana, gostava muito de passar um bocado contigo!",
+      "Vamos combinar algo divertido em família nos próximos dias?"
+    ],
+    affection: [
+      "Tenho muito orgulho em ti, nunca te esqueças disso ❤️",
+      "Só queria mandar um grande abraço e dizer que estou sempre aqui para ti!",
+      "Saudades tuas! Avisa sempre que precisares de alguma coisa.",
+      "Gosto imenso de te ver crescer e conquistar as tuas coisas!"
+    ]
+  },
+  sibling: {
+    casual: [
+      "E então, que contas de novo? Tudo tranquilo por aí?",
+      "Vi uma foto antiga nossa de quando éramos miúdos e ri-me imenso 😂",
+      "Como tem corrido a semana? Ainda vivo/a?",
+      "Aconteceu-me uma coisa hoje que tinha mesmo de te contar!",
+      "Lembrei-me de ti há pouco — tudo a correr bem?"
+    ],
+    plans: [
+      "Quando combinamos um café ou um jantar para pôr a conversa em dia?",
+      "Estás livre no fim de semana para fazermos alguma coisa?",
+      "Temos de juntar a família para um almoço em breve!",
+      "Bora sair um bocado esta semana para descomprimir?"
+    ],
+    advice: [
+      "Preciso da tua opinião sincera sobre uma cena que estou a pensar fazer!",
+      "O que farias se estivesses no meu lugar numa decisão difícil?",
+      "Podes dar-me um conselho sem filtros? Confio sempre no teu instinto."
+    ],
+    affection: [
+      "Apesar de tudo, sabes que tenho muita sorte em te ter na minha vida ❤️",
+      "Saudades de conversar contigo com calma! Grande abraço.",
+      "Obrigado por estares sempre lá quando preciso, a sério!"
+    ]
+  },
+  plans_general: [
+    "Estás livre esta semana para irmos tomar um café?",
+    "Temos de combinar um jantar ou um passeio em breve!",
+    "Que planos tens para o fim de semana? Podemos fazer algo juntos!",
+    "Há um sítio novo na cidade que acho que ias adorar — vamos lá?",
+    "Já passou tempo demais desde a última vez que nos vimos, vamos marcar algo!"
+  ],
+  plans_romantic: [
+    "Que tal marcarmos um jantar romântico só os dois esta semana? ❤️",
+    "Estou com vontade de fugir da rotina contigo este fim de semana!",
+    "Vamos sair hoje à noite? Quero passar tempo a sós contigo 😘",
+    "Tenho saudades tuas — quando posso ir ter contigo?"
+  ]
+};
+
 function getContextualPhoneSuggestions(member, intent = "casual") {
   const bank = typeof PHONE_CONVERSATION_BANK !== "undefined" ? PHONE_CONVERSATION_BANK.starters : null;
   if (!bank) return ["Olá! Tudo bem?", "Como vai o teu dia?", "Temos de combinar algo!"];
 
   ensurePersonStats(member);
+  const roleProfile = getPhoneRoleProfile(member);
   const isAbroad = (member.country || game?.player?.country) !== game?.player?.country;
   const isTeacher = isTeacherPerson(member);
   const isBoss = isBossPerson(member);
@@ -3413,16 +4259,43 @@ function getContextualPhoneSuggestions(member, intent = "casual") {
   const isColleague = member.workRole === "colleague";
   const isBlood = isBloodFamily(member);
   const mood = member.phoneContext?.mood || "neutral";
+  const pendingTopic = member.phoneContext?.pendingTopic || null;
+
+  // Se existe um tópico pendente da última resposta do contacto e o utilizador está numa aba compatível,
+  // mostra respostas diretas e naturais para continuar a conversa!
+  const topicMatchesIntent = (topic, curIntent) => {
+    if (!topic) return false;
+    if (topic === "need_apology") return curIntent === "recover" || curIntent === "flirt" || curIntent === "casual";
+    if (topic === "flirt_hot" || topic === "flirt_guarded") return curIntent === "flirt" || curIntent === "romantic" || curIntent === "casual";
+    if (topic === "school_follow") return curIntent === "school" || curIntent === "casual";
+    if (topic === "work_follow") return curIntent === "work" || curIntent === "casual";
+    if (topic === "plan_time" || topic === "plan_confirmed" || topic === "plan_reschedule") return curIntent === "plans" || curIntent === "casual" || curIntent === "romantic";
+    if (topic === "advice_detail" || topic === "advice_thanks") return curIntent === "advice" || curIntent === "deep" || curIntent === "casual";
+    if (topic === "affection_follow") return curIntent === "affection" || curIntent === "romantic" || curIntent === "casual";
+    if (topic === "deep_follow") return curIntent === "deep" || curIntent === "casual";
+    return curIntent === "casual";
+  };
+
+  if (pendingTopic && CONTEXTUAL_FOLLOWUP_SUGGESTIONS[pendingTopic] && topicMatchesIntent(pendingTopic, intent)) {
+    const group = CONTEXTUAL_FOLLOWUP_SUGGESTIONS[pendingTopic];
+    const followups = group[roleProfile] || group.default;
+    if (Array.isArray(followups) && followups.length > 0) {
+      return followups.slice(0, 3);
+    }
+  }
 
   let pool = [];
-  if (intent === "casual") {
+  if (isBlood && ROLE_STARTERS[roleProfile]) {
+    pool = ROLE_STARTERS[roleProfile][intent] || ROLE_STARTERS[roleProfile].casual;
+  } else if (intent === "plans") {
+    pool = roleProfile === "romantic" ? ROLE_STARTERS.plans_romantic : ROLE_STARTERS.plans_general;
+  } else if (intent === "casual") {
     if (isTeacher) pool = bank.casual.teacher;
     else if (isBoss && bank.work?.boss) pool = bank.work.boss;
     else if (isEmployee && bank.work?.employee) pool = [...bank.work.employee, ...bank.casual.general.slice(0, 6)];
     else if (isColleague && bank.work?.colleague) pool = [...bank.work.colleague, ...bank.casual.general.slice(0, 6)];
     else if (isStudent) pool = bank.casual.student;
     else if (isAbroad) pool = bank.casual.abroad;
-    else if (isBlood) pool = bank.casual.family;
     else pool = bank.casual.general;
   } else if (intent === "school") {
     pool = isTeacher ? bank.school.teacher : bank.school.student;
@@ -3461,13 +4334,13 @@ function getContextualPhoneSuggestions(member, intent = "casual") {
     pool = bank.casual.general;
   }
 
-  // Evita repetir as últimas mensagens enviadas pelo jogador e mostra apenas 3–4 de cada vez
+  // Evita repetir as últimas mensagens enviadas pelo jogador e mostra 3 sugestões limpas
   const recentMine = new Set((member.phoneHistory || []).slice(-10).filter(h => h.from === "me").map(h => h.text));
   let filtered = pool.filter(msg => !recentMine.has(msg));
   if (filtered.length < 3) filtered = pool;
 
   const seed = Number(member.phoneContext?.suggestSeed) || 0;
-  const count = Math.min(4, filtered.length);
+  const count = Math.min(3, filtered.length);
   const result = [];
   for (let i = 0; i < count; i++) {
     result.push(filtered[(seed + i) % filtered.length]);
@@ -3477,23 +4350,633 @@ function getContextualPhoneSuggestions(member, intent = "casual") {
 
 function classifyTypedMessageIntent(text, member) {
   const lower = (text || "").toLowerCase();
-  if (/(desculp|perd[aã]o|limite|exced|mal-entendido|respeito)/i.test(lower)) return "recover";
-  if (/(amo-te|paix[aã]o|beij|saudade.*(abra[cç]|beij)|amor|meu amor)/i.test(lower)) {
+  const isBlood = isBloodFamily(member);
+  if (/(desculp|perd[aã]o|limite|exced|mal-entendido|lamento)/i.test(lower)) return "recover";
+  if (!isBlood && /(amo-te|paix[aã]o|beij|meu amor|meu bem)/i.test(lower)) {
     return ["Namorado", "Namorada", "Esposa", "Marido", "Cônjuge", "Amante"].includes(member.relation) ? "romantic" : "flirt";
   }
-  if (/(giro|gira|bonito|bonita|sorriso|sexy|atra[cç][aã]o|qu[ií]mica|encontro|a s[oó]s|lindo|linda|irresist|dar em cima|😉|🔥|😘)/i.test(lower)) {
+  if (!isBlood && /(giro|gira|bonito|bonita|sorriso|sexy|atra[cç][aã]o|qu[ií]mica|encontro|a s[oó]s|lindo|linda|irresist|dar em cima|😉|🔥|😘)/i.test(lower)) {
     return "flirt";
+  }
+  if (/(almo[cç]|jantar|caf[eé]|combinar|marcar|s[aá]bado|domingo|fim de semana|passar por a[ií]|visitar|sobremesa)/i.test(lower)) {
+    return "plans";
+  }
+  if (isBlood && /(conselho|opini[aã]o|d[uú]vida|indecis|decis[aã]o|o que achas|que farias)/i.test(lower)) {
+    return "advice";
+  }
+  if (isBlood && /(saudades|abra[cç]o|orgulho|obrigad|gosto muito|amo-te|sorte em te ter)/i.test(lower)) {
+    return "affection";
   }
   if (/(reuni[aã]o|projeto|turno|empresa|chefe|relat[oó]rio|prazo|equipa|sal[aá]rio|b[oó]nus|escrit[oó]rio|cliente|loja)/i.test(lower)) {
     if (member.workRole || member.wasBoss || member.bizId) return "work";
   }
-  if (/(aula|mat[eé]ria|exame|teste|trabalho|cadeira|professor|professora|apontamento|estudar|disciplina)/i.test(lower)) {
+  if (/(aula|mat[eé]ria|exame|teste|cadeira|professor|professora|apontamento|estudar|disciplina)/i.test(lower)) {
     return (member.schoolRole || member.wasTeacher) ? "school" : "casual";
   }
-  if (/(confi|sentir|futuro|medo|desabafo|segredo|vida pessoal|feliz)/i.test(lower)) {
+  if (!isBlood && /(confi|sentir|futuro|medo|desabafo|segredo|vida pessoal|julgad)/i.test(lower)) {
     return "deep";
   }
   return "casual";
+}
+
+function detectMessageTopic(text, intent, member) {
+  const lower = (text || "").toLowerCase().trim();
+  const prevPending = member.phoneContext?.pendingTopic || null;
+
+  if (intent === "recover" || /(desculp|perd[aã]o|limite|exced|mal-entendido|lamento|infeliz)/i.test(lower)) {
+    return "apology";
+  }
+  if (prevPending === "photo_follow" && /(mando|mandar|envio|enviar|penteado|f[eé]rias|[aá]lbum|hilariante|rel[ií]quia|mi[uú]dos|favoritos|mem[oó]rias)/i.test(lower)) {
+    return "photo_send";
+  }
+  if (/(foto antiga|fotos antigas|[aá]lbum|ri-me imenso|hist[oó]ria antiga|lembrar logo de ti|lembrei-me agora|mem[oó]rias)/i.test(lower)) {
+    return "old_photo";
+  }
+  if (/(esta semana.*apertad|muito ocupad|n[aã]o consigo|outra altura|para a pr[oó]xima|agenda mais leve|quando aliviar|por perceberes|pela compreens[aã]o)/i.test(lower)) {
+    return "plan_decline";
+  }
+  if (/(combinado|combinad[ií]ssimo|fechado|s[aá]bado|domingo|sexta|amanh[aã]|l[aá] estarei|levo.*sobremesa|conta comigo|por mim [oó]timo|por mim d[aá]|d[aá]-te jeito|pode ser|depois da aula|depois do trabalho|escolho eu)/i.test(lower)) {
+    return "plan_confirm";
+  }
+  if (/(almo[cç]|jantar|caf[eé]|comer|sobremesa|lanche|passar por a[ií]|combinamos|marcar|sairmos|vamos l[aá]|s[ií]tio novo|passeio|visitar|prato favorito|beber)/i.test(lower)) {
+    return "meal_invite";
+  }
+  if (/(promo[cç][aã]o|consegui|passei|comprei|novidades boas|[oó]tima not[ií]cia|grande not[ií]cia|ganhei|brindar|valeu.*esfor[cç]o|estou no caminho certo)/i.test(lower)) {
+    return "share_good_news";
+  }
+  if (/(cansad|exaust|puxad|stress|sem energia|semana pesada|descansar|abrandar|recarregar|dia longo|desligar cedo)/i.test(lower)) {
+    return "share_tired";
+  }
+  if (prevPending === "advice_detail" || /(indecis|passo grande|jogar pelo seguro|mudar algumas rotinas|finan[cç]as|pr[oó]ximo passo|arriscar|segunda opini[aã]o)/i.test(lower)) {
+    return "advice_detail";
+  }
+  if (/(fez.*sentido|melhores conselhos|clarear a cabe[cç]a|outra perspetiva|vou seguir essa)/i.test(lower)) {
+    return "advice_thanks";
+  }
+  if (intent === "advice" || /(conselho|opini[aã]o|d[uú]vida|o que achas|que farias|decis[aã]o dif[ií]cil|decis[aã]o importante|voltas [aà] cabe[cç]a)/i.test(lower)) {
+    return "advice_ask";
+  }
+  if (intent === "school" || /(aula|mat[eé]ria|exame|teste|apontament|disciplina|estudar|cap[ií]tulo|d[uú]vidas)/i.test(lower)) {
+    return "school_study";
+  }
+  if (intent === "work" || /(reuni[aã]o|projeto|turno|empresa|chefe|relat[oó]rio|prazo|equipa|sal[aá]rio|escrit[oó]rio|cliente|feedback|objetivos|prioridade)/i.test(lower)) {
+    return "work_topic";
+  }
+  if (intent === "affection" || /(saudades|abra[cç]o|orgulho|obrigad|gosto muito|gosto imenso|amo-te|adoro-te|beijinho|sorte em te ter|sempre aqui|melhor parte)/i.test(lower)) {
+    return "affection";
+  }
+  if (intent === "flirt" || intent === "romantic") {
+    return intent;
+  }
+  if (intent === "deep" || /(desabaf|julgad|tirado o sono|confi|medo|segredo|futuro)/i.test(lower)) {
+    return "deep";
+  }
+  if (/(tudo bem|como est[aá]s|como t[eê]m sido|como vai|como correu|como anda|novidades|que contas|de sa[uú]de|ainda vivo)/i.test(lower)) {
+    return "check_in";
+  }
+  if (/^(ol[aá]|oi|bom dia|boa tarde|boa noite|ei|ent[aã]o)[!.\s,?]*$/i.test(lower)) {
+    return "greeting";
+  }
+  if (lower.includes("?")) {
+    return "question";
+  }
+  return "general_statement";
+}
+
+function buildContextualReply(member, intent, text, outcomeType = "normal") {
+  const role = getPhoneRoleProfile(member);
+  const topic = detectMessageTopic(text, intent, member);
+  const subject = member.schoolSubject ? ` de ${member.schoolSubject}` : "";
+  const city = game?.player?.city || "cá";
+  const memberCountry = member.country || game?.player?.country || "longe";
+  const prevPending = member.phoneContext?.pendingTopic || null;
+
+  // 1) Desculpas / Recuperação
+  if (topic === "apology" || outcomeType === "recover") {
+    if (role === "teacher" || role === "boss") {
+      return {
+        reply: randomFrom([
+          "Agradeço a sinceridade. Assunto encerrado, vamos manter o respeito habitual.",
+          "Tudo bem, aceito o pedido de desculpas. Seguimos em frente sem ressentimentos."
+        ]),
+        nextTopic: "share_update"
+      };
+    }
+    return {
+      reply: randomFrom([
+        "Está tudo bem, fico contente por termos falado abertamente. Assunto arrumado!",
+        "Desculpa aceite! Sem stress, o importante é continuarmos a dar-nos bem."
+      ]),
+      nextTopic: "share_update"
+    };
+  }
+
+  // 2) Dar em cima (liked / guarded / disliked)
+  if (intent === "flirt" && outcomeType !== "normal") {
+    if (outcomeType === "flirt_liked") {
+      if (role === "teacher") {
+        return {
+          reply: randomFrom([
+            "Olha que não devias dizer-me essas coisas por mensagem... mas confesso que gostei de ler 😉",
+            "Estás a deixar-me sem postura profissional... e a fazer-me sorrir ao mesmo tempo 😏",
+            "Se alguém visse esta conversa ia desconfiar logo — mas não pares 😉"
+          ]),
+          nextTopic: "flirt_hot"
+        };
+      }
+      if (role === "boss") {
+        return {
+          reply: randomFrom([
+            "No escritório finjo que não vi isto... mas fora dele gostei bastante da ousadia 😉",
+            "Estás a jogar forte! Confesso que me deixaste curioso/a 😏"
+          ]),
+          nextTopic: "flirt_hot"
+        };
+      }
+      return {
+        reply: randomFrom([
+          "Hahaha assim deixas-me sem palavras! Gostei mesmo dessa mensagem 😉",
+          "Olha quem sabe exatamente o que dizer... já me puseste a sorrir 🔥",
+          "Com mensagens dessas, acho que temos mesmo de nos ver a sós em breve 😏"
+        ]),
+        nextTopic: "flirt_hot"
+      };
+    }
+    if (outcomeType === "flirt_guarded") {
+      if (role === "teacher" || role === "boss") {
+        return {
+          reply: randomFrom([
+            "Tem cuidado com o que escreves... prefiro que mantenhamos alguma discrição por enquanto 😅",
+            "Aprecio o elogio, mas vamos com calma para não complicar as coisas."
+          ]),
+          nextTopic: "flirt_guarded"
+        };
+      }
+      return {
+        reply: randomFrom([
+          "Hahaha calma aí! Gosto de falar contigo, mas prefiro ir devagar 😅",
+          "Estás muito atrevido/a hoje! Vamos com calma para ver onde isto vai dar."
+        ]),
+        nextTopic: "flirt_guarded"
+      };
+    }
+    if (outcomeType === "flirt_disliked") {
+      if (role === "teacher") {
+        return {
+          reply: "Isso é completamente desadequado! Mantém o respeito e limita-te aos assuntos da escola.",
+          nextTopic: "need_apology"
+        };
+      }
+      if (role === "boss") {
+        return {
+          reply: "Por favor mantém o profissionalismo. Não é apropriado enviares esse tipo de mensagem.",
+          nextTopic: "need_apology"
+        };
+      }
+      return {
+        reply: randomFrom([
+          "Acho que estás a confundir as coisas... prefiro manter distância e respeito.",
+          "Não me senti confortável com essa mensagem, prefiro que não insistas nisso."
+        ]),
+        nextTopic: "need_apology"
+      };
+    }
+  }
+
+  // 3) Mensagens Românticas
+  if (intent === "romantic" && topic !== "meal_invite" && topic !== "plan_confirm") {
+    if (role === "teacher") {
+      return {
+        reply: randomFrom([
+          "Fico sempre a sorrir quando vejo uma mensagem tua... mal posso esperar por estarmos juntos longe dos olhares ❤️",
+          "Mesmo tendo de manter isto discreto, sabes que penso em ti o dia todo 😘"
+        ]),
+        nextTopic: "affection_follow"
+      };
+    }
+    return {
+      reply: randomFrom([
+        "Também penso muito em ti! Quando é que nos vemos para matar saudades? ❤️",
+        "Adoro receber mensagens tuas assim... deixaste o meu dia mil vezes melhor 😘",
+        "És mesmo especial para mim ❤️ Já estou a contar as horas até estarmos juntos."
+      ]),
+      nextTopic: "plan_time"
+    };
+  }
+
+  // 4) Tópicos específicos — responde DIRETAMENTE ao que o jogador escreveu!
+  if (topic === "old_photo") {
+    if (role === "parent") {
+      return {
+        reply: randomFrom([
+          "Hahaha qual delas?! Manda-me já essa foto, agora fiquei curioso/a!",
+          "A sério?! Que memórias boas! Envia-me essa foto para eu me rir também!",
+          "Hahaha já nem me lembrava metade dessas fotos antigas! Qual é que encontraste?"
+        ]),
+        nextTopic: "photo_follow"
+      };
+    }
+    if (role === "sibling") {
+      return {
+        reply: randomFrom([
+          "Hahaha oh não, qual delas é?! Manda já isso antes que eu morra de curiosidade 😂",
+          "Aposto que estou com uma cara horrível nessa foto! Envia-me já 😂"
+        ]),
+        nextTopic: "photo_follow"
+      };
+    }
+    return {
+      reply: randomFrom([
+        "Hahaha a sério?! Manda-me essa foto já, quero ver isso! 😂",
+        "Que memória boa! Envia-me já para eu matar saudades desse dia!"
+      ]),
+      nextTopic: "photo_follow"
+    };
+  }
+
+  if (topic === "photo_send") {
+    if (role === "parent") {
+      return {
+        reply: randomFrom([
+          "Hahaha que relíquia! Nem me lembrava desse dia, o tempo passa a voar! Quando puderes passa cá para almoçarmos.",
+          "Olha só para nós nessa foto 😂 Guardaste mesmo uma joia! Temos de juntar a família um dia destes para almoçar."
+        ]),
+        nextTopic: "plan_time"
+      };
+    }
+    return {
+      reply: randomFrom([
+        "Hahaha incrível 😂 Que tempos! Temos mesmo de combinar algo em breve para pôr a conversa em dia!",
+        "Morri a rir com essa foto! 😂 Quando é que combinamos um café para recordar mais histórias?"
+      ]),
+      nextTopic: "plan_time"
+    };
+  }
+
+  if (topic === "meal_invite") {
+    if (role === "parent") {
+      return {
+        reply: randomFrom([
+          "Por mim ótimo! Este sábado ao meio-dia dá-te jeito ou preferes no domingo?",
+          "Que excelente ideia! Escolhe o dia no fim de semana que eu preparo tudo com calma.",
+          "Adorava! Sábado ou domingo ao almoço funciona sempre bem por aqui — o que achas?"
+        ]),
+        nextTopic: "plan_time"
+      };
+    }
+    if (role === "child") {
+      return {
+        reply: randomFrom([
+          "Claro que sim! Sábado ou domingo dá-me imenso jeito — já tinha saudades!",
+          "Adorava! Diz-me a que horas preferes e eu apareço sem falta!"
+        ]),
+        nextTopic: "plan_time"
+      };
+    }
+    if (role === "romantic") {
+      return {
+        reply: randomFrom([
+          "Adoro a ideia ❤️ Sábado à noite só os dois? Diz-me a que horas!",
+          "Por mim está mais que combinado! Amanhã à noite ou no fim de semana dá-te jeito? 😘"
+        ]),
+        nextTopic: "plan_time"
+      };
+    }
+    if (role === "abroad") {
+      return {
+        reply: randomFrom([
+          `Quem me dera estar aí em ${city}! Assim que vier de visita ou tu vieres a ${memberCountry}, marcamos logo esse jantar!`,
+          `Fica já prometido para a próxima vez que nos encontrarmos! Até lá podemos fazer uma videochamada esta semana.`
+        ]),
+        nextTopic: "plan_confirmed"
+      };
+    }
+    return {
+      reply: randomFrom([
+        "Por mim alinhadíssimo/a! Este sábado à tarde dá-te jeito ou preferes durante a semana?",
+        "Boa ideia! Já precisávamos mesmo de pôr a conversa em dia — que dia te dá mais jeito?"
+      ]),
+      nextTopic: "plan_time"
+    };
+  }
+
+  if (topic === "plan_confirm") {
+    if (role === "parent") {
+      return {
+        reply: randomFrom([
+          "Está mais que fechado! Não precisas de te preocupar com nada, só a tua companhia já chega!",
+          "Combinadíssimo! Fico à tua espera — vai saber mesmo bem almoçarmos juntos com calma."
+        ]),
+        nextTopic: "plan_confirmed"
+      };
+    }
+    if (role === "romantic") {
+      return {
+        reply: randomFrom([
+          "Fechado ❤️ Já estou a contar os minutos até te ver!",
+          "Perfeito! Vai ser ótimo estarmos juntos sem pressas 😘"
+        ]),
+        nextTopic: "plan_confirmed"
+      };
+    }
+    if (role === "teacher") {
+      return {
+        reply: "Combinado! Fico à espera nesse horário para falarmos com tranquilidade.",
+        nextTopic: "school_follow"
+      };
+    }
+    if (role === "boss") {
+      return {
+        reply: "Excelente, fica agendado! Traga os pontos principais para avançarmos rápido.",
+        nextTopic: "work_follow"
+      };
+    }
+    return {
+      reply: randomFrom([
+        "Fechado então! Fica marcado na agenda — até lá!",
+        "Perfeito! Combinadíssimo, vai ser ótimo estarmos juntos!"
+      ]),
+      nextTopic: "plan_confirmed"
+    };
+  }
+
+  if (topic === "plan_decline") {
+    if (role === "parent") {
+      return {
+        reply: "Não te preocupes nada, percebo perfeitamente que andes ocupado/a! Quando estiveres mais livre avisa que a porta está sempre aberta.",
+        nextTopic: "plan_reschedule"
+      };
+    }
+    return {
+      reply: randomFrom([
+        "Tranquilo/a, eu percebo perfeitamente! Quando aliviares um pouco avisa e combinamos logo.",
+        "Sem stress! A vida às vezes aperta — fica para a próxima semana sem falta."
+      ]),
+      nextTopic: "plan_reschedule"
+    };
+  }
+
+  if (topic === "share_good_news") {
+    if (role === "parent") {
+      return {
+        reply: randomFrom([
+          "Que excelente notícia! Tenho tanto orgulho em ti — mereces mesmo tudo de bom, temos de celebrar!",
+          "Fico tão feliz por ti! Todo o teu esforço está a dar frutos. Quando nos virmos brindamos a isso!"
+        ]),
+        nextTopic: "celebrate_news"
+      };
+    }
+    return {
+      reply: randomFrom([
+        "Muitos parabéns!! 🎉 Fico super contente por ti — tens de me contar tudo e irmos celebrar!",
+        "Que brutal! Mereces imenso esse sucesso, estou mesmo feliz por ti!"
+      ]),
+      nextTopic: "celebrate_news"
+    };
+  }
+
+  if (topic === "share_tired") {
+    if (role === "parent") {
+      return {
+        reply: randomFrom([
+          "Tens de abrandar um bocadinho e descansar a sério! A saúde vem sempre primeiro — hoje deita-te cedo.",
+          "Imagino o cansaço... tenta desligar um pouco esta noite e no fim de semana vens cá relaxar."
+        ]),
+        nextTopic: "comfort_tired"
+      };
+    }
+    if (role === "romantic") {
+      return {
+        reply: "Coitadinho/a ❤️ Descansa um pouco hoje e assim que puderes dou-te um abraço daqueles que tiram o cansaço todo.",
+        nextTopic: "comfort_tired"
+      };
+    }
+    return {
+      reply: randomFrom([
+        "Força nisso! Às vezes a semana pesa mesmo — tenta descansar hoje à noite para recarregar baterias.",
+        "Percebo-te bem! Quando o ritmo abrandar temos de ir tomar um café para descomprimir."
+      ]),
+      nextTopic: "comfort_tired"
+    };
+  }
+
+  if (topic === "advice_ask") {
+    if (role === "parent") {
+      return {
+        reply: randomFrom([
+          "Claro que sim, estou sempre aqui para te ouvir! Conta-me o que se passa e pensamos nisso juntos.",
+          "Com todo o gosto! Diz-me o que te anda a preocupar que te dou a minha opinião honesta."
+        ]),
+        nextTopic: "advice_detail"
+      };
+    }
+    return {
+      reply: randomFrom([
+        "Claro! Conta-me tudo o que estás a pensar, prometo ser 100% honesto/a contigo.",
+        "Sempre disponível! Qual é a dúvida? Desembucha lá."
+      ]),
+      nextTopic: "advice_detail"
+    };
+  }
+
+  if (topic === "advice_detail") {
+    if (role === "parent") {
+      return {
+        reply: randomFrom([
+          "O meu conselho é simples: analisa bem os riscos, mas não deixes o medo travar-te se sentires que é a oportunidade certa. Confio na tua cabeça!",
+          "Nessas decisões vale sempre a pena dormir sobre o assunto, fazer contas com calma e escolher o que te dá paz a longo prazo."
+        ]),
+        nextTopic: "advice_thanks"
+      };
+    }
+    return {
+      reply: randomFrom([
+        "Sinceramente? Se já pensaste nisso tantas vezes, é porque sabes o que queres. Prepara um plano B e avança com confiança!",
+        "Acho que deves ponderar os prós e os contras com calma, mas sem adiar eternamente. Tens tudo para fazer a escolha certa!"
+      ]),
+      nextTopic: "advice_thanks"
+    };
+  }
+
+  if (topic === "advice_thanks") {
+    return {
+      reply: role === "parent"
+        ? "Sempre que precisares já sabes onde me encontrar! Um grande abraço ❤️"
+        : "Não tens de agradecer! Sabes que podes contar comigo sempre que precisares.",
+      nextTopic: null
+    };
+  }
+
+  if (topic === "school_study") {
+    if (role === "teacher") {
+      return {
+        reply: randomFrom([
+          `Fico contente por ver esse interesse na matéria${subject}! Revê os pontos principais e na próxima aula esclareço-te tudo.`,
+          `Ótima questão${subject}! Continua com esse ritmo de estudo que vais ter excelentes resultados.`
+        ]),
+        nextTopic: "school_follow"
+      };
+    }
+    return {
+      reply: randomFrom([
+        "Também estou a precisar de estudar essa matéria! Queres combinar revermos os apontamentos juntos?",
+        "Boa! Se juntarmos os apontamentos dos dois safamo-nos super bem no próximo teste!"
+      ]),
+      nextTopic: "school_follow"
+    };
+  }
+
+  if (topic === "work_topic") {
+    if (role === "boss") {
+      return {
+        reply: randomFrom([
+          "Excelente iniciativa! Mantém-me a par dos avanços para garantirmos que tudo fecha dentro do prazo.",
+          "Agradeço a proatividade! Vamos alinhar os próximos passos na reunião para avançar com isso."
+        ]),
+        nextTopic: "work_follow"
+      };
+    }
+    if (role === "employee") {
+      return {
+        reply: randomFrom([
+          "Entendido, chefe! Vou já tratar disso e envio-lhe o resumo assim que terminar.",
+          "Obrigado pela orientação! Estou 100% focado/a em entregar isto com máxima qualidade."
+        ]),
+        nextTopic: "work_follow"
+      };
+    }
+    return {
+      reply: randomFrom([
+        "Concordo plenamente! Se nos coordenarmos bem despachamos isso ainda antes do prazo.",
+        "Boa! Conta comigo nessa frente — depois ainda vamos celebrar quando o projeto fechar!"
+      ]),
+      nextTopic: "work_follow"
+    };
+  }
+
+  if (topic === "affection") {
+    if (role === "parent") {
+      return {
+        reply: randomFrom([
+          "Oh, sabe tão bem ler isso! Também gosto imenso de ti e tenho muito orgulho no teu caminho ❤️",
+          "Um abraço enorme! Sabes que vou estar sempre aqui a torcer por ti em tudo."
+        ]),
+        nextTopic: "affection_follow"
+      };
+    }
+    if (role === "child") {
+      return {
+        reply: "Obrigado por estares sempre presente ❤️ Gosto muito de ti!",
+        nextTopic: "affection_follow"
+      };
+    }
+    if (role === "romantic") {
+      return {
+        reply: "Derreteste-me o coração com essa mensagem ❤️ Também te adoro imenso!",
+        nextTopic: "affection_follow"
+      };
+    }
+    return {
+      reply: "Que mensagem querida! Sabe mesmo bem ter alguém como tu por perto ❤️",
+      nextTopic: "affection_follow"
+    };
+  }
+
+  if (topic === "deep") {
+    if (role === "teacher") {
+      return {
+        reply: "Agradeço a confiança em partilhares isso comigo. Às vezes falar abertamente ajuda mesmo a ver o caminho com mais clareza.",
+        nextTopic: "deep_follow"
+      };
+    }
+    return {
+      reply: randomFrom([
+        "Obrigado/a por confiares em mim para falar disso. Podes desabafar à vontade, estou mesmo a ouvir-te.",
+        "Admiro a tua sinceridade — é raro ter conversas assim tão verdadeiras hoje em dia."
+      ]),
+      nextTopic: "deep_follow"
+    };
+  }
+
+  if (topic === "check_in" || topic === "greeting") {
+    if (role === "parent") {
+      return {
+        reply: randomFrom([
+          "Por aqui está tudo ótimo e de saúde! E contigo, como tem corrido a tua semana?",
+          "Tudo em ordem por casa! Que bom ouvir notícias tuas — como andam as coisas desse lado?",
+          "Por cá tudo tranquilo! Já tinha saudades de falar contigo — conta-me novidades tuas!"
+        ]),
+        nextTopic: "share_update"
+      };
+    }
+    if (role === "child") {
+      return {
+        reply: randomFrom([
+          "Está tudo bem por aqui! A semana tem sido animada — e contigo, tudo tranquilo?",
+          "Olá! Tudo ótimo por cá! O que andas a fazer hoje?"
+        ]),
+        nextTopic: "share_update"
+      };
+    }
+    if (role === "teacher") {
+      return {
+        reply: `Olá! Tudo ótimo por aqui, a preparar as próximas aulas${subject}. E consigo, tudo a correr bem?`,
+        nextTopic: "share_update"
+      };
+    }
+    if (role === "boss") {
+      return {
+        reply: "Olá! Tudo em ordem por aqui, semana com bastante ritmo. Como estão a correr as coisas desse lado?",
+        nextTopic: "share_update"
+      };
+    }
+    if (role === "abroad") {
+      return {
+        reply: `Olá!! Por aqui em ${memberCountry} está tudo bem, mas já morro de saudades tuas! Como vão as coisas aí em ${city}?`,
+        nextTopic: "share_update"
+      };
+    }
+    return {
+      reply: randomFrom([
+        "Olá! Por aqui tudo ótimo, semana cheia mas positiva! E tu, que novidades tens?",
+        "Tudo tranquilo por este lado! Que bom saber de ti — como tem corrido a tua semana?"
+      ]),
+      nextTopic: "share_update"
+    };
+  }
+
+  if (topic === "question") {
+    return {
+      reply: role === "parent"
+        ? "Boa pergunta! Por aqui está tudo encaminhado — mas conta-me também como estás desse lado!"
+        : "Boa pergunta! Acho que depende muito do momento, mas conta-me o que estás a pensar!",
+      nextTopic: "share_update"
+    };
+  }
+
+  // Fallback contextualizado (se havia pendingTopic ou mensagem livre genérica)
+  if (prevPending === "plan_confirmed") {
+    return {
+      reply: "Combinado então! Até breve, cuida-te!",
+      nextTopic: null
+    };
+  }
+  if (role === "parent") {
+    return {
+      reply: randomFrom([
+        "Fico sempre contente quando me mandas mensagem! Conta-me mais novidades tuas.",
+        "Que bom ouvir-te! Quando tiveres um tempinho livre passa cá para conversarmos pessoalmente."
+      ]),
+      nextTopic: "plan_time"
+    };
+  }
+  return {
+    reply: randomFrom([
+      "Adorei saber disso! Conta-me mais, fiquei curioso/a!",
+      "Haha boa! Temos mesmo de pôr a conversa em dia pessoalmente em breve."
+    ]),
+    nextTopic: "share_update"
+  };
 }
 
 function processPhoneMessageOutcome(member, intent, text) {
@@ -3501,12 +4984,8 @@ function processPhoneMessageOutcome(member, intent, text) {
   const player = game.player;
   const isTeacher = isTeacherPerson(member);
   const isBoss = isBossPerson(member);
-  const isEmployee = isEmployeePerson(member);
   const isAuth = isTeacher || isBoss;
   const isBlood = isBloodFamily(member);
-  const isAbroad = (member.country || player.country) !== player.country;
-  const isRomantic = ["Namorado", "Namorada", "Esposa", "Marido", "Cônjuge", "Amante"].includes(member.relation);
-  const rBank = typeof PHONE_CONVERSATION_BANK !== "undefined" ? PHONE_CONVERSATION_BANK.replies : null;
 
   member.phoneBoostCountThisYear = (member.phoneBoostCountThisYear || 0) + 1;
   const capped = member.phoneBoostCountThisYear > 6;
@@ -3515,15 +4994,13 @@ function processPhoneMessageOutcome(member, intent, text) {
   let relDelta = 0;
   let intDelta = 0;
   let romDelta = 0;
-  let reply = "Recebi a tua mensagem!";
+  let outcomeType = "normal";
   let toastNote = "";
 
   if (intent === "recover") {
     member.phoneContext.mood = "neutral";
     relDelta = Math.max(1, Math.round(3 * mult));
-    reply = rBank
-      ? randomFrom(isAuth ? rBank.recover.teacher_accepted : rBank.recover.accepted)
-      : "Tudo bem, assunto arrumado.";
+    outcomeType = "recover";
     toastNote = `Clima recuperado · Amizade +${relDelta}%`;
   } else if (intent === "flirt" && !isBlood) {
     let successChance;
@@ -3542,17 +5019,13 @@ function processPhoneMessageOutcome(member, intent, text) {
       intDelta = randomNumber(3, 6);
       relDelta = 2;
       member.phoneContext.mood = "flirty";
-      reply = rBank
-        ? randomFrom(isTeacher ? rBank.flirt.liked_teacher : rBank.flirt.liked_peer)
-        : "Gostei da mensagem 😉";
+      outcomeType = "flirt_liked";
       toastNote = `Gostou! Interesse +${romDelta}% · Intimidade +${intDelta}%`;
     } else if (roll < successChance + 0.25) {
       romDelta = 2;
       intDelta = 1;
       member.phoneContext.mood = "guarded";
-      reply = rBank
-        ? randomFrom(isTeacher ? rBank.flirt.guarded_teacher : rBank.flirt.guarded_peer)
-        : "Vamos com calma 😅";
+      outcomeType = "flirt_guarded";
       toastNote = `Ficou cauteloso/a · Interesse +2%`;
     } else {
       relDelta = isAuth ? -7 : -4;
@@ -3561,9 +5034,7 @@ function processPhoneMessageOutcome(member, intent, text) {
       if (isBoss && member.inCurrentWork) {
         player.jobPerformance = clamp((player.jobPerformance ?? 50) - 4);
       }
-      reply = rBank
-        ? randomFrom(isTeacher ? rBank.flirt.disliked_teacher : rBank.flirt.disliked_peer)
-        : "Prefiro manter respeito e distância.";
+      outcomeType = "flirt_disliked";
       toastNote = `Não gostou! Interesse ${romDelta}% · Amizade ${relDelta}%`;
     }
   } else if (intent === "romantic" && !isBlood) {
@@ -3571,56 +5042,54 @@ function processPhoneMessageOutcome(member, intent, text) {
     intDelta = Math.max(1, Math.round(randomNumber(3, 6) * mult));
     relDelta = Math.max(1, Math.round(randomNumber(3, 5) * mult));
     member.phoneContext.mood = "flirty";
-    reply = rBank
-      ? randomFrom(isTeacher ? rBank.romantic.secret_teacher : rBank.romantic.warm)
-      : "Também penso muito em ti ❤️";
     toastNote = `Interesse +${romDelta}% · Intimidade +${intDelta}%`;
-  } else if (intent === "deep" && !isBlood) {
-    intDelta = Math.max(2, Math.round((isAuth ? randomNumber(5, 8) : randomNumber(7, 11)) * mult));
-    relDelta = Math.max(1, Math.round(randomNumber(2, 5) * mult));
-    if (isOrientationCompatible(player, member) && member.intimacy >= 30 && Math.random() < 0.5) {
+  } else if ((intent === "deep" && !isBlood) || intent === "advice") {
+    intDelta = isBlood ? 0 : Math.max(2, Math.round((isAuth ? randomNumber(5, 8) : randomNumber(7, 11)) * mult));
+    relDelta = Math.max(2, Math.round(randomNumber(3, 6) * mult));
+    if (!isBlood && isOrientationCompatible(player, member) && member.intimacy >= 30 && Math.random() < 0.5) {
       romDelta = randomNumber(2, 4);
     }
     if (member.phoneContext.mood !== "annoyed") member.phoneContext.mood = "warm";
-    reply = rBank
-      ? randomFrom(isTeacher ? rBank.deep.teacher_warm : rBank.deep.warm)
-      : "Sinto-me muito à vontade contigo.";
-    toastNote = `Intimidade +${intDelta}%${romDelta > 0 ? ` · Interesse +${romDelta}%` : ""}`;
-  } else if (intent === "school") {
+    toastNote = isBlood
+      ? `Conversa profunda · Relação +${relDelta}%`
+      : `Intimidade +${intDelta}%${romDelta > 0 ? ` · Interesse +${romDelta}%` : ""}`;
+  } else if (intent === "affection") {
+    relDelta = Math.max(2, Math.round(randomNumber(4, 7) * mult));
+    intDelta = isBlood ? 0 : Math.max(1, Math.round(randomNumber(2, 4) * mult));
+    if (member.phoneContext.mood !== "annoyed") member.phoneContext.mood = "warm";
+    toastNote = `Carinho enviado · Relação +${relDelta}%`;
+  } else if (intent === "plans") {
+    relDelta = Math.max(2, Math.round(randomNumber(3, 6) * mult));
+    intDelta = isBlood ? 0 : Math.max(1, Math.round(randomNumber(2, 4) * mult));
+    if (member.phoneContext.mood !== "annoyed") member.phoneContext.mood = "warm";
+    toastNote = `Planos combinados · Relação +${relDelta}%`;
+  } else if (intent === "school" || intent === "work") {
     relDelta = Math.max(1, Math.round(randomNumber(3, 6) * mult));
     intDelta = Math.max(1, Math.round(randomNumber(2, 5) * mult));
     if (member.phoneContext.mood !== "annoyed") member.phoneContext.mood = "warm";
-    reply = rBank
-      ? randomFrom(isTeacher ? rBank.school.teacher : rBank.school.student)
-      : "Boa ideia! Falamos na próxima aula.";
-    toastNote = `Amizade +${relDelta}% · Intimidade +${intDelta}%`;
-  } else if (intent === "work") {
-    relDelta = Math.max(1, Math.round(randomNumber(3, 6) * mult));
-    intDelta = Math.max(1, Math.round(randomNumber(2, 5) * mult));
-    if (member.phoneContext.mood !== "annoyed") member.phoneContext.mood = "warm";
-    if (rBank?.work) {
-      reply = randomFrom(isBoss ? rBank.work.boss : isEmployee ? rBank.work.employee : rBank.work.colleague);
-    } else {
-      reply = "Combinado! Falamos no escritório.";
-    }
     toastNote = `Amizade +${relDelta}% · Intimidade +${intDelta}%`;
   } else {
     relDelta = Math.max(1, Math.round(randomNumber(2, 5) * mult));
     intDelta = isBlood ? 0 : Math.max(1, Math.round(randomNumber(1, 3) * mult));
     if (member.phoneContext.mood === "neutral") member.phoneContext.mood = "warm";
-    if (rBank) {
-      if (isTeacher) reply = randomFrom(rBank.casual.teacher);
-      else if (isBoss && rBank.work?.boss) reply = randomFrom(rBank.work.boss);
-      else if (isEmployee && rBank.work?.employee) reply = randomFrom(rBank.work.employee);
-      else if (member.workRole === "colleague" && rBank.work?.colleague) reply = randomFrom(rBank.work.colleague);
-      else if (member.schoolRole === "student") reply = randomFrom(rBank.casual.student);
-      else if (isAbroad) reply = randomFrom(rBank.casual.abroad);
-      else if (isBlood) reply = randomFrom(rBank.casual.family);
-      else if (isRomantic) reply = randomFrom(rBank.romantic.warm);
-      else reply = randomFrom(rBank.casual.general);
-    }
-    toastNote = `Mensagem enviada · Amizade +${relDelta}%`;
+    toastNote = `Mensagem enviada · ${isBlood ? "Relação" : "Amizade"} +${relDelta}%`;
   }
+
+  const built = buildContextualReply(member, intent, text, outcomeType);
+  const memberIsFem = member.sex === "Feminino";
+  const playerIsFem = player.sex === "Feminino";
+  const formatReplyGender = (str) => String(str || "")
+    .replace(/curioso\/a/gi, memberIsFem ? "curiosa" : "curioso")
+    .replace(/alinhadíssimo\/a/gi, memberIsFem ? "alinhadíssima" : "alinhadíssimo")
+    .replace(/tranquilo\/a/gi, memberIsFem ? "tranquila" : "tranquilo")
+    .replace(/honesto\/a/gi, memberIsFem ? "honesta" : "honesto")
+    .replace(/focado\/a/gi, memberIsFem ? "focada" : "focado")
+    .replace(/ocupado\/a/gi, playerIsFem ? "ocupada" : "ocupado")
+    .replace(/atrevido\/a/gi, playerIsFem ? "atrevida" : "atrevido")
+    .replace(/Coitadinho\/a/g, playerIsFem ? "Coitadinha" : "Coitadinho");
+  const reply = formatReplyGender(built.reply);
+  member.phoneContext.pendingTopic = built.nextTopic || null;
+  member.phoneContext.lastPlayerTopic = detectMessageTopic(text, intent, member);
 
   member.relationship = clamp((member.relationship || 50) + relDelta);
   member.intimacy = clamp((member.intimacy || 0) + intDelta);
@@ -3710,6 +5179,10 @@ function appendPhoneHistory(member, entry) {
 }
 
 function openPhoneModeModal(memberId, activeMode = "message", returnCtx = null) {
+  if (typeof openPhoneChatForPerson === "function") {
+    openPhoneChatForPerson(memberId, activeMode);
+    return;
+  }
   const member = findPersonById(memberId);
   const player = game.player;
   if (!member || !member.alive || !player) return;
@@ -4149,13 +5622,15 @@ function openFamilyInteractionModal(memberId, returnCtx = null) {
   const canAskLover = isFriendLike && player.age >= 18 && member.age >= 18;
   const canMarry = isPartner && !["Esposa", "Marido", "Cônjuge"].includes(member.relation) && player.age >= 18 && member.age >= 18;
   const canIntimate = (isRomantic || isFriendLike) && player.age >= 18 && member.age >= 18;
-  const canAdopt = isPartner && player.age >= 18 && member.age >= 18 && member.sex === player.sex;
+  const canAdopt = isPartner && player.age >= 21 && member.age >= 18;
   const hasKnownSti = Boolean(member.sti && member.stiKnown);
   const canUsePhone = player.age >= 6 && member.age >= 6;
   const canInviteMove = !isSameCountry && member.age >= 18 && (isPartner || isLover || isFriendLike);
 
   const subMetaParts = [escapeHTML(member.relation), `${member.age} anos`];
-  if (member.schoolSubject) subMetaParts.push(escapeHTML(member.schoolSubject));
+  if (member.adopted) subMetaParts.push("Adotado/a");
+  if (member.isVip && member.vipTitle) subMetaParts.push(`💎 ${escapeHTML(member.vipTitle)}`);
+  else if (member.schoolSubject) subMetaParts.push(escapeHTML(member.schoolSubject));
   else if (member.workTitle) subMetaParts.push(escapeHTML(member.workTitle));
   else if (member.maritalStatus) subMetaParts.push(escapeHTML(member.maritalStatus));
 
@@ -4166,28 +5641,89 @@ function openFamilyInteractionModal(memberId, returnCtx = null) {
     backBtnHtml = `<button type="button" class="small-btn" style="margin-bottom:8px;" onclick="openWorkRosterModal('${escapeHTML(returnCtx.backToWorkRole)}')">← Voltar ao Trabalho</button>`;
   } else if (returnCtx?.backToBizId) {
     backBtnHtml = `<button type="button" class="small-btn" style="margin-bottom:8px;" onclick="openBusinessStaffModal('${escapeHTML(returnCtx.backToBizId)}')">← Voltar à Empresa</button>`;
+  } else if (returnCtx?.backToVipClub) {
+    backBtnHtml = `<button type="button" class="small-btn" style="margin-bottom:8px;" onclick="openVipClubModal()">← Voltar ao Círculo VIP</button>`;
   }
 
   let contextBadgeHtml = "";
-  if (member.schoolAreaLabel) {
+  if (member.isVip && member.vipTitle) {
+    contextBadgeHtml = `<p class="distance-note">💎 Personalidade VIP · ${escapeHTML(member.vipIcon || "⭐")} ${escapeHTML(member.vipTitle)}${member.vipWealth ? ` · Património est. ${money(member.vipWealth)}` : ""}</p>`;
+  } else if (member.schoolAreaLabel) {
     contextBadgeHtml = `<p class="distance-note">📚 ${escapeHTML(member.schoolAreaLabel)}${member.schoolPersonality ? ` · ${escapeHTML(member.schoolPersonality)}` : ""}</p>`;
   } else if (member.workEmployer) {
     contextBadgeHtml = `<p class="distance-note">💼 ${escapeHTML(member.workTitle || member.relation)} · ${escapeHTML(member.workEmployer)}${member.workPersonality ? ` · ${escapeHTML(member.workPersonality)}` : ""}</p>`;
   } else if (ownedBiz && typeof getBusinessStaffRoleInfo === "function") {
     const rInfo = getBusinessStaffRoleInfo(member.bizRole);
-    contextBadgeHtml = `<p class="distance-note">🏢 ${rInfo.icon} ${escapeHTML(rInfo.label)} em ${escapeHTML(ownedBiz.name)} · Custo ${money(member.bizSalary)}/ano</p>`;
+    contextBadgeHtml = `<p class="distance-note">🏢 ${rInfo.icon} ${escapeHTML(rInfo.label)} em ${escapeHTML(ownedBiz.name)} · Salário ${money(member.bizSalary)}/ano</p>`;
   }
 
   let bizHrButtonsHtml = "";
   if (ownedBiz && typeof getBusinessStaffRoleInfo === "function") {
     const currR = getBusinessStaffRoleInfo(member.bizRole);
     const nextR = currR.promoteTo ? getBusinessStaffRoleInfo(currR.promoteTo) : null;
-    const bonusCost = Math.max(150, Math.round((ownedBiz.investment || 1500) * 0.03));
+    const bonusCost = clamp(Math.round((member.bizSalary || 14000) * 0.08), 350, 2800);
     bizHrButtonsHtml = `
       ${nextR ? `<button class="secondary-btn full-width" id="bizPromoteEmpBtn">⬆️ Promover a ${escapeHTML(nextR.label)}</button>` : ""}
       <button class="secondary-btn full-width" id="bizBonusEmpBtn">💶 Dar Bónus (${money(bonusCost)})</button>
     `;
   }
+
+  // Apoio parental para filhos + Negócio familiar
+  const isChild = member.relation === "Filho" || member.relation === "Filha";
+  let parentingButtonsHtml = "";
+  if (isChild) {
+    const allow = Number(member.allowanceAnnual) || 0;
+    const allowLbl = allow > 0 ? `💶 Mesada: ${money(allow)}/ano (Alterar)` : "💶 Definir Mesada";
+    parentingButtonsHtml = `
+      ${member.age >= 8 && member.age < 26 ? `<button class="secondary-btn full-width" onclick="cycleChildAllowance('${member.id}')">${allowLbl}</button>` : ""}
+      ${member.age >= 6 && member.age < 18 ? `<button class="secondary-btn full-width" onclick="toggleChildPrivateSchool('${member.id}')">${member.privateSchool ? "🎓 Colégio Privado: ATIVO (Cancelar)" : "🎓 Inscrever em Colégio Privado"}</button>` : ""}
+      ${member.age >= 18 && !member.hasLicenseGift ? `<button class="secondary-btn full-width" onclick="giveChildMilestoneGift('${member.id}', 'license')">📜 Pagar Carta de Condução (${money(650)})</button>` : ""}
+      ${member.age >= 18 && !member.hasCarGift ? `<button class="secondary-btn full-width" onclick="giveChildMilestoneGift('${member.id}', 'car')">🚘 Oferecer Primeiro Carro (${money(6500)})</button>` : ""}
+      ${member.age >= 21 && !member.hasHouseGift ? `<button class="secondary-btn full-width" onclick="giveChildMilestoneGift('${member.id}', 'house')">🏠 Ajudar Entrada da Casa (${money(25000)})</button>` : ""}
+    `;
+  }
+
+  const familyHireRels = ["Filho", "Filha", "Esposa", "Marido", "Cônjuge", "Namorado", "Namorada", "Irmão", "Irmã", "Pai", "Mãe"];
+  const closeFamilyGiftRels = ["Pai", "Mãe", "Esposa", "Marido", "Cônjuge", "Namorado", "Namorada", "Filho", "Filha", "Irmão", "Irmã", "Avô", "Avó"];
+  const isCloseFamily = closeFamilyGiftRels.includes(member.relation);
+
+  const canInviteToOwnedBiz = isSameCountry
+    && !ownedBiz
+    && !member.inCurrentBiz
+    && familyHireRels.includes(member.relation)
+    && member.age >= 18 && member.age <= 72
+    && (game.businesses || []).length > 0;
+  const inviteBizBtnHtml = canInviteToOwnedBiz
+    ? `<button class="primary-btn full-width" onclick="openInviteFamilyToBizModal('${member.id}')">🏢 Convidar para a Minha Empresa</button>`
+    : "";
+
+  // Património do familiar (pais à nascença + bens oferecidos) & Motorista privado dedicado
+  const memberEstateTotal = typeof getFamilyMemberTotalEstate === "function" ? getFamilyMemberTotalEstate(member) : 0;
+  const memberProps = Array.isArray(member.ownedProperties) ? member.ownedProperties : [];
+  const memberVehs = Array.isArray(member.ownedVehicles) ? member.ownedVehicles : [];
+  const assignedChauffeur = typeof getChauffeurForFamilyMember === "function" ? getChauffeurForFamilyMember(member.id) : null;
+
+  let estateBadgeHtml = "";
+  if (memberEstateTotal > 0 || memberProps.length > 0 || memberVehs.length > 0) {
+    const bits = [];
+    if ((Number(member.wealth) || 0) > 0) bits.push(`💵 ${money(member.wealth)}`);
+    if (memberProps.length > 0) bits.push(`🏠 ${memberProps.length} ${memberProps.length === 1 ? "casa" : "casas"}`);
+    if (memberVehs.length > 0) bits.push(`🚘 ${memberVehs.length} ${memberVehs.length === 1 ? "carro" : "carros"}`);
+    const tierNote = (member.relation === "Pai" || member.relation === "Mãe") ? " · Herança futura" : "";
+    estateBadgeHtml = `<p class="distance-note">🏛️ Património: <strong>${money(memberEstateTotal)}</strong> (${bits.join(" · ")})${tierNote}</p>`;
+  }
+  const chauffeurBadgeHtml = assignedChauffeur
+    ? `<p class="distance-note">🎩 Motorista Privado atribuído: <strong>${escapeHTML(assignedChauffeur.name)}</strong></p>`
+    : "";
+
+  const canGiftHouse = isCloseFamily && member.age >= 18 && (game.properties || []).length > 0;
+  const canGiftCar = isCloseFamily && member.age >= 18 && (game.vehicles || []).length > 0;
+  const canAssignChauffeur = isCloseFamily && player.age >= 18;
+  const familyAssetsGiftHtml = `
+    ${canGiftHouse ? `<button class="secondary-btn full-width" onclick="openGiftPropertyToFamilyModal('${member.id}')">🏠 Oferecer Casa a ${escapeHTML(member.name)}</button>` : ""}
+    ${canGiftCar ? `<button class="secondary-btn full-width" onclick="openGiftVehicleToFamilyModal('${member.id}')">🚗 Oferecer Carro/Veículo a ${escapeHTML(member.name)}</button>` : ""}
+    ${canAssignChauffeur ? `<button class="secondary-btn full-width" onclick="${assignedChauffeur ? `openAssignPrivateStaffModal('${assignedChauffeur.id}')` : `openHirePrivateStaffModal('chauffeur', '${member.id}')`}">🎩 ${assignedChauffeur ? `Gerir Motorista (${escapeHTML(assignedChauffeur.name)})` : `Contratar Motorista para ${escapeHTML(member.name)}`}</button>` : ""}
+  `;
 
   const metersHtml = isBlood ? `
     <div class="stat-bar" style="margin-top: 12px;">
@@ -4210,6 +5746,8 @@ function openFamilyInteractionModal(memberId, returnCtx = null) {
       <h3 style="text-align: center;">${escapeHTML(member.name)} ${escapeHTML(member.surname)}</h3>
       <p class="muted" style="text-align: center;">${subMetaParts.join(" · ")}</p>
       ${contextBadgeHtml}
+      ${estateBadgeHtml}
+      ${chauffeurBadgeHtml}
       ${!isSameCountry
         ? `<p class="distance-note">🌍 Em ${escapeHTML(personCity)}, ${escapeHTML(personCountry)} · Estás em ${escapeHTML(player.country)}</p>`
         : ""}
@@ -4223,6 +5761,9 @@ function openFamilyInteractionModal(memberId, returnCtx = null) {
           ${isSchoolContact ? `<button class="primary-btn full-width" id="studySchoolBtn">📚 ${isTeacher ? "Tirar Dúvidas / Conversar" : "Estudar Juntos"}</button>` : ""}
           ${isWorkContact ? `<button class="primary-btn full-width" id="${isBoss ? "askBossFeedbackBtn" : "collabWorkBtn"}">${isBoss ? "💼 Pedir Feedback & Orientação" : "🤝 Colaborar em Projeto"}</button>` : ""}
           ${bizHrButtonsHtml}
+          ${inviteBizBtnHtml}
+          ${parentingButtonsHtml}
+          ${familyAssetsGiftHtml}
           <button class="primary-btn full-width" id="talkFamBtn">💬 Conversar / Passar Tempo</button>
           ${!isBlood && player.age >= 12 && member.age >= 12 ? `<button class="secondary-btn full-width" id="deepTalkBtn">🔐 Desabafo / Conversa Profunda</button>` : ""}
           ${canFlirt ? `<button class="secondary-btn full-width" id="flirtPersonBtn">😏 Dar em Cima</button>` : ""}
@@ -4240,6 +5781,7 @@ function openFamilyInteractionModal(memberId, returnCtx = null) {
           <button class="danger-btn full-width" id="argueFamBtn">💢 Discutir</button>
         ` : `
           <button class="primary-btn full-width" onclick="openAbroadVisitModal('${member.id}', false)">✈️ Visitar em ${escapeHTML(personCountry)} (${money(320)})</button>
+          ${familyAssetsGiftHtml}
           <button class="secondary-btn full-width" onclick="interactFamily('${member.id}', 'intl_gift')">📦 Enviar Presente Internacional (${money(75)})</button>
           ${canInviteMove ? `<button class="secondary-btn full-width" onclick="invitePersonToMove('${member.id}')">🛫 Convidar para viver em ${escapeHTML(player.country)}</button>` : ""}
           ${isLover ? `<button class="primary-btn full-width" onclick="elopeWithLover('${member.id}')">✈️ Fugir com Amante</button>` : ""}
@@ -4266,6 +5808,227 @@ function openFamilyInteractionModal(memberId, returnCtx = null) {
   $("giftFamBtn")?.addEventListener("click", () => interactFamily(member.id, "gift", returnCtx));
   $("moneyFamBtn")?.addEventListener("click", () => interactFamily(member.id, "money", returnCtx));
   $("argueFamBtn")?.addEventListener("click", () => interactFamily(member.id, "argue", returnCtx));
+}
+
+function openGiftPropertyToFamilyModal(memberId) {
+  const member = findPersonById(memberId);
+  if (!member || !member.alive) return;
+  const props = game.properties || [];
+  if (props.length === 0) {
+    showToast("Não tens nenhum imóvel próprio para oferecer.");
+    return;
+  }
+  const modal = $("customModal");
+  if (!modal) return;
+  modal.innerHTML = `
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Oferecer Casa">
+      <h3>🏠 Oferecer Casa a ${escapeHTML(member.name)}</h3>
+      <p class="muted" style="margin: 6px 0 10px; font-size:0.84rem;">Escolhe um dos teus imóveis totalmente pagos (sem hipoteca) para transferir para ${escapeHTML(member.name)} (${escapeHTML(member.relation)}).</p>
+      <div class="button-list">
+        ${props.map(p => {
+          const hasMortgage = (Number(p.mortgageRemaining) || 0) > 0;
+          return `
+            <div class="person-card" style="justify-content:space-between; gap:8px;">
+              <div style="min-width:0;">
+                <strong>🏠 ${escapeHTML(p.title)}</strong>
+                <small style="display:block; color:var(--text-muted);">${escapeHTML(p.address || "")} · Valor: ${money(p.value)}</small>
+                ${hasMortgage ? `<small style="color:var(--danger-color);">🔒 Crédito em dívida: ${money(p.mortgageRemaining)}</small>` : ""}
+              </div>
+              <button type="button" class="small-btn" ${hasMortgage ? "disabled" : ""} onclick="giftPropertyToFamily('${member.id}', '${p.id}')">Oferecer</button>
+            </div>
+          `;
+        }).join("")}
+      </div>
+      <div class="modal-buttons">
+        <button type="button" class="secondary-btn full-width" onclick="openFamilyInteractionModal('${member.id}')">← Voltar</button>
+      </div>
+    </div>
+  `;
+  modal.classList.remove("hidden");
+}
+
+function giftPropertyToFamily(memberId, propId) {
+  const member = findPersonById(memberId);
+  if (!member || !member.alive) return false;
+  const idx = (game.properties || []).findIndex(p => p.id === propId);
+  if (idx === -1) return false;
+  const prop = game.properties[idx];
+  if ((Number(prop.mortgageRemaining) || 0) > 0) {
+    showToast("Liquida primeiro o crédito habitação antes de oferecer esta casa.");
+    return false;
+  }
+  game.properties.splice(idx, 1);
+  member.ownedProperties = Array.isArray(member.ownedProperties) ? member.ownedProperties : [];
+  member.ownedProperties.push({ ...prop, status: "primary", tenant: null, vacant: false });
+  member.relationship = clamp((member.relationship || 60) + 28);
+  game.player.happiness = clamp(game.player.happiness + 10);
+  addEvent(`🏠 Ofereceste "${prop.title}" (${money(prop.value)}) ao teu/tua ${member.relation.toLowerCase()} ${member.name}! Ficou emocionado/a!`, "positive");
+  showToast(`🏠 ${prop.title} oferecida a ${member.name}!`);
+  saveGame();
+  renderGame();
+  openFamilyInteractionModal(memberId);
+  return true;
+}
+
+function openGiftVehicleToFamilyModal(memberId) {
+  const member = findPersonById(memberId);
+  if (!member || !member.alive) return;
+  const vehs = game.vehicles || [];
+  if (vehs.length === 0) {
+    showToast("Não tens nenhum veículo na garagem para oferecer.");
+    return;
+  }
+  const modal = $("customModal");
+  if (!modal) return;
+  modal.innerHTML = `
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Oferecer Veículo">
+      <h3>🚗 Oferecer Veículo a ${escapeHTML(member.name)}</h3>
+      <p class="muted" style="margin: 6px 0 10px; font-size:0.84rem;">Escolhe um veículo pago da tua frota para oferecer a ${escapeHTML(member.name)} (${escapeHTML(member.relation)}).</p>
+      <div class="button-list">
+        ${vehs.map(v => {
+          const hasLoan = (Number(v.loanRemaining) || 0) > 0;
+          return `
+            <div class="person-card" style="justify-content:space-between; gap:8px;">
+              <div style="min-width:0;">
+                <strong>🚘 ${escapeHTML(v.name)}</strong>
+                <small style="display:block; color:var(--text-muted);">${escapeHTML(v.colorName || "Padrão")} · Valor: ${money(v.value)}</small>
+                ${hasLoan ? `<small style="color:var(--danger-color);">🔒 Crédito em dívida: ${money(v.loanRemaining)}</small>` : ""}
+              </div>
+              <button type="button" class="small-btn" ${hasLoan ? "disabled" : ""} onclick="giftVehicleToFamily('${member.id}', '${v.id}')">Oferecer</button>
+            </div>
+          `;
+        }).join("")}
+      </div>
+      <div class="modal-buttons">
+        <button type="button" class="secondary-btn full-width" onclick="openFamilyInteractionModal('${member.id}')">← Voltar</button>
+      </div>
+    </div>
+  `;
+  modal.classList.remove("hidden");
+}
+
+function giftVehicleToFamily(memberId, vehId) {
+  const member = findPersonById(memberId);
+  if (!member || !member.alive) return false;
+  const idx = (game.vehicles || []).findIndex(v => v.id === vehId);
+  if (idx === -1) return false;
+  const veh = game.vehicles[idx];
+  if ((Number(veh.loanRemaining) || 0) > 0) {
+    showToast("Amortiza primeiro o crédito antes de oferecer este veículo.");
+    return false;
+  }
+  game.vehicles.splice(idx, 1);
+  // Desvincula motorista/piloto se estava ligado a este veículo
+  (game.privateStaff || []).forEach(s => {
+    if (s.assignedVehicleId === veh.id) s.assignedVehicleId = null;
+  });
+  member.ownedVehicles = Array.isArray(member.ownedVehicles) ? member.ownedVehicles : [];
+  member.ownedVehicles.push({ ...veh });
+  member.relationship = clamp((member.relationship || 60) + 20);
+  game.player.happiness = clamp(game.player.happiness + 7);
+  addEvent(`🚗 Ofereceste o teu ${veh.name} (${money(veh.value)}) ao teu/tua ${member.relation.toLowerCase()} ${member.name}!`, "positive");
+  showToast(`🚗 ${veh.name} oferecido a ${member.name}!`);
+  saveGame();
+  renderGame();
+  openFamilyInteractionModal(memberId);
+  return true;
+}
+
+function cycleChildAllowance(memberId) {
+  const member = findPersonById(memberId);
+  if (!member || !member.alive) return;
+  const cur = Number(member.allowanceAnnual) || 0;
+  const next = cur === 0 ? 600 : cur < 1500 ? 1800 : 0;
+  member.allowanceAnnual = next;
+  if (next > 0) {
+    member.relationship = clamp((member.relationship || 60) + 6);
+    addEvent(`💶 Definiste uma mesada de ${money(next)}/ano para ${member.name}.`, "positive");
+    showToast(`Mesada de ${member.name}: ${money(next)}/ano!`);
+  } else {
+    showToast(`Mesada de ${member.name} desativada.`);
+  }
+  saveGame();
+  renderGame();
+  openFamilyInteractionModal(memberId);
+}
+
+function toggleChildPrivateSchool(memberId) {
+  const member = findPersonById(memberId);
+  if (!member || !member.alive) return;
+  member.privateSchool = !member.privateSchool;
+  if (member.privateSchool) {
+    member.relationship = clamp((member.relationship || 60) + 5);
+    addEvent(`🎓 Inscreveste ${member.name} num colégio privado!`, "positive");
+    showToast(`${member.name} inscrito/a no colégio privado!`);
+  } else {
+    showToast(`${member.name} passou para o ensino público.`);
+  }
+  saveGame();
+  renderGame();
+  openFamilyInteractionModal(memberId);
+}
+
+function giveChildMilestoneGift(memberId, giftType) {
+  const member = findPersonById(memberId);
+  if (!member || !member.alive) return;
+  const specs = {
+    license: { flag: "hasLicenseGift", cost: 650, rel: 14, hap: 5, label: "a carta de condução", icon: "📜" },
+    car: { flag: "hasCarGift", cost: 6500, rel: 22, hap: 8, label: "o primeiro carro", icon: "🚘" },
+    house: { flag: "hasHouseGift", cost: 25000, rel: 30, hap: 12, label: "a entrada para a primeira casa", icon: "🏠" }
+  };
+  const spec = specs[giftType];
+  if (!spec) return;
+  if (member[spec.flag]) { showToast("Já ofereceste este apoio!"); return; }
+  if (game.player.bank < spec.cost) {
+    showToast(`Precisas de ${money(spec.cost)} em conta.`);
+    return;
+  }
+  game.player.bank -= spec.cost;
+  member[spec.flag] = true;
+  member.relationship = clamp((member.relationship || 60) + spec.rel);
+  game.player.happiness = clamp(game.player.happiness + spec.hap);
+  addFinanceEvent(`Apoio a ${member.name} (${spec.label}): -${money(spec.cost)}.`);
+  addEvent(`${spec.icon} Ajudaste o teu/tua ${member.relation.toLowerCase()} ${member.name} com ${spec.label} (${money(spec.cost)})!`, "positive");
+  showToast(`${spec.icon} ${member.name} adorou o teu apoio! Relação +${spec.rel}%`);
+  saveGame();
+  renderGame();
+  openFamilyInteractionModal(memberId);
+}
+
+function openInviteFamilyToBizModal(memberId) {
+  const member = findPersonById(memberId);
+  if (!member || !member.alive) return;
+  const businesses = game.businesses || [];
+  if (businesses.length === 0) { showToast("Ainda não tens empresas próprias."); return; }
+  const modal = $("customModal");
+  if (!modal) return;
+
+  const listHtml = businesses.map(b => {
+    const tInfo = typeof getBusinessTypeInfo === "function" ? getBusinessTypeInfo(b.typeId) : { icon: "🏢", label: "Empresa" };
+    return `
+      <div class="person-card" style="flex-direction:column; align-items:stretch; gap:8px; margin-bottom:8px;">
+        <div>
+          <strong>${tInfo.icon} ${escapeHTML(b.name)}</strong>
+          <small style="display:block; color:var(--text-muted);">${escapeHTML(tInfo.label)} · ${(b.employees || []).length} func.</small>
+        </div>
+        <div class="biz-chip-row">
+          <button type="button" class="small-btn" onclick="if (hireFamilyMemberIntoBusiness('${b.id}', '${member.id}', 'staff')) closeCustomModal();">👷 Vendedor</button>
+          <button type="button" class="small-btn" onclick="if (hireFamilyMemberIntoBusiness('${b.id}', '${member.id}', 'secretary')) closeCustomModal();">🗂️ Secretário/a</button>
+          <button type="button" class="small-btn" onclick="if (hireFamilyMemberIntoBusiness('${b.id}', '${member.id}', 'manager')) closeCustomModal();">👔 Gerente</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  modal.innerHTML = `
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Convidar para Empresa">
+      <h3>🏢 Convidar ${escapeHTML(member.name)} para Empresa</h3>
+      <p class="muted" style="margin:4px 0 10px;">Escolhe a empresa e o cargo (${escapeHTML(member.relation)} · sem taxa de contratação e -20% no salário):</p>
+      <div style="max-height:50vh; overflow-y:auto;">${listHtml}</div>
+      <button type="button" class="secondary-btn full-width" style="margin-top:10px;" onclick="openFamilyInteractionModal('${member.id}')">← Voltar</button>
+    </div>
+  `;
+  modal.classList.remove("hidden");
 }
 
 function interactFamily(memberId, action, returnCtx = null) {
@@ -4438,6 +6201,7 @@ function getPeopleSortWeight(person) {
 function renderPeople() {
   const container = $("peopleList");
   if (!container) return;
+  if (typeof ensureParentsWealthInitialized === "function") ensureParentsWealthInitialized();
   container.innerHTML = "";
 
   const pregNotice = $("pregnancyNotice");
@@ -4521,11 +6285,15 @@ function renderPeople() {
       ensurePersonStats(f);
       const aliveBadge = f.alive ? `${f.age} anos` : `🕯️ Falecido/a (${f.age} anos)`;
       const marital = f.maritalStatus ? ` · ${escapeHTML(f.maritalStatus)}` : "";
-      const areaNote = f.schoolSubject
-        ? ` · ${escapeHTML(f.schoolSubject)}`
-        : f.workTitle
-          ? ` · ${escapeHTML(f.workTitle)}`
-          : "";
+      const areaNote = f.isVip && f.vipTitle
+        ? ` · 💎 ${escapeHTML(f.vipTitle)}`
+        : f.adopted
+          ? " · 👶 Adotado/a"
+          : f.schoolSubject
+            ? ` · ${escapeHTML(f.schoolSubject)}`
+            : f.workTitle
+              ? ` · ${escapeHTML(f.workTitle)}`
+              : "";
       const personCountry = f.country || game.player.country;
       const distBadge = f.alive && personCountry !== game.player.country ? ` · 🌍 ${escapeHTML(personCountry)}` : "";
       const stiNote = f.alive && f.sti && f.stiKnown ? ` · 🩺 ${escapeHTML(f.sti.name)}` : "";
@@ -4538,7 +6306,7 @@ function renderPeople() {
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
             <div class="person-avatar">${renderAvatarImgHTML(f, false, f.name)}</div>
             <div style="flex: 1;">
-              <strong>${escapeHTML(f.name)} ${escapeHTML(f.surname)}</strong>
+              <strong>${escapeHTML(f.name)} ${escapeHTML(f.surname)}${f.isVip ? ` <span class="vip-badge">💎 VIP</span>` : ""}</strong>
               <small style="display:block; color: var(--text-muted);">${escapeHTML(f.relation)}${areaNote} · ${aliveBadge}${marital}${distBadge}${stiNote}</small>
               ${extraMetrics}
             </div>
@@ -5700,6 +7468,10 @@ function grantSocialFame(amount = 2) {
 }
 
 function setSocialMediaOpen(isOpen) {
+  if (isOpen && typeof openPhoneApp === "function") {
+    openPhoneApp("instastar");
+    return;
+  }
   const hub = $("activitiesHub");
   const content = $("socialMediaSectionContent");
   if (!hub || !content) return;
@@ -5832,6 +7604,9 @@ function processSocialMediaPeriod(stepMonths = 12) {
 }
 
 function renderSocialMediaSection() {
+  if (typeof renderPhoneOS === "function" && !$("phoneTab")?.classList.contains("hidden")) {
+    renderPhoneOS();
+  }
   const container = $("socialMediaContainer");
   if (!container || !game) return;
   const sm = ensureSocialMediaState();
@@ -5928,7 +7703,61 @@ function setPetsOpen(isOpen) {
   }
 }
 
-function adoptOrBuyPet(catalogId) {
+function playerHasSpaciousHomeForHorse() {
+  const ruralTypes = new Set(["house", "villa", "mansion", "farmhouse", "luxury_villa", "estate", "country_house", "custom_rural", "custom_villa"]);
+  return (game?.properties || []).some(p =>
+    (p.status === "primary" || p.status === "vacation") &&
+    (ruralTypes.has(p.type) || /moradia|vivenda|quinta|campo|mans[ãa]o|palacete|villa/i.test(p.title || ""))
+  );
+}
+
+function openAdoptPetModal(catalogId) {
+  if (typeof isPlayerInPrison === "function" && isPlayerInPrison()) {
+    showToast("Não podes adotar animais enquanto estás na prisão.");
+    return;
+  }
+  const tpl = (PETS_CATALOG || []).find(p => p.id === catalogId);
+  if (!tpl || !game) return;
+  const player = game.player;
+  if (player.age < 10) { showToast("Disponível a partir dos 10 anos."); return; }
+  const pets = ensurePetsState();
+  if (pets.length >= 4) { showToast("Já tens 4 animais de estimação (limite máximo)."); return; }
+
+  const isHorse = tpl.species === "Cavalo" || tpl.id === "horse";
+  const hasYard = playerHasSpaciousHomeForHorse();
+  const extraStableCost = isHorse && !hasYard ? 140 : 0;
+  const finalMonthly = (tpl.monthlyCost || 30) + extraStableCost;
+  const suggestedNames = ["Max", "Luna", "Boby", "Mia", "Thor", "Kika", "Simba", "Nala", "Rex", "Trovão", "Zeus", "Pipoca"];
+  const defaultName = randomFrom(suggestedNames);
+
+  const modal = $("customModal");
+  if (!modal) { adoptOrBuyPet(catalogId, defaultName); return; }
+
+  modal.innerHTML = `
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Escolher Nome do Animal">
+      <h3>${tpl.icon} ${tpl.source === "Abrigo" ? "Adotar" : "Comprar"} ${escapeHTML(tpl.breed)}</h3>
+      <p class="muted" style="margin:6px 0 10px;">${escapeHTML(tpl.desc)}</p>
+      <div class="info-row"><span>Custo Inicial</span><strong>${money(tpl.price)}</strong></div>
+      <div class="info-row"><span>Manutenção Mensal</span><strong>${money(finalMonthly)}/mês</strong></div>
+      ${extraStableCost > 0 ? `<p class="muted" style="margin:8px 0; color:var(--danger-color);">🐎 Como não tens moradia com terreno/quinta, inclui +${money(extraStableCost)}/mês de aluguer de estábulo.</p>` : ""}
+      <div class="input-group" style="margin-top:10px;">
+        <label>Nome do Animal</label>
+        <input type="text" id="petCustomNameInput" maxlength="20" value="${escapeHTML(defaultName)}" placeholder="Escreve um nome">
+      </div>
+      <div class="modal-buttons" style="margin-top:10px;">
+        <button type="button" class="primary-btn full-width" onclick="adoptOrBuyPet('${tpl.id}', document.getElementById('petCustomNameInput')?.value)">Confirmar (${money(tpl.price)})</button>
+        <button type="button" class="secondary-btn full-width" onclick="closeCustomModal()">Cancelar</button>
+      </div>
+    </div>
+  `;
+  modal.classList.remove("hidden");
+}
+
+function adoptOrBuyPet(catalogId, customName = "") {
+  if (typeof isPlayerInPrison === "function" && isPlayerInPrison()) {
+    showToast("Não podes adotar animais enquanto estás na prisão.");
+    return;
+  }
   const tpl = (PETS_CATALOG || []).find(p => p.id === catalogId);
   if (!tpl || !game) return;
   const player = game.player;
@@ -5938,8 +7767,12 @@ function adoptOrBuyPet(catalogId) {
   if (player.bank < tpl.price) { showToast(`Precisas de ${money(tpl.price)}.`); return; }
 
   const defaultNames = ["Max", "Luna", "Boby", "Mia", "Thor", "Kika", "Simba", "Nala", "Rex", "Bolinhas", "Zeus", "Pipoca"];
+  const isHorse = tpl.species === "Cavalo" || tpl.id === "horse";
+  const needsStable = isHorse && !playerHasSpaciousHomeForHorse();
+  const monthlyCost = (tpl.monthlyCost || 30) + (needsStable ? 140 : 0);
+
   player.bank -= tpl.price;
-  const petName = randomFrom(defaultNames);
+  const petName = (String(customName || "").trim()) || randomFrom(defaultNames);
   pets.push({
     id: createId("pet"),
     catalogId: tpl.id,
@@ -5952,20 +7785,26 @@ function adoptOrBuyPet(catalogId) {
     maxAge: tpl.maxAge,
     health: 95,
     happiness: 90,
-    monthlyCost: tpl.monthlyCost,
+    monthlyCost,
+    needsStable,
     vaccinated: true,
     interactedThisPeriod: false
   });
   player.happiness = clamp(player.happiness + tpl.hapBonus);
-  addFinanceEvent(`${tpl.source === "Abrigo" ? "Adoção" : "Compra"} de animal (${tpl.breed}): -${money(tpl.price)}.`);
+  addFinanceEvent(`${tpl.source === "Abrigo" ? "Adoção" : "Compra"} de animal (${tpl.breed} · ${petName}): -${money(tpl.price)}.`);
   addEvent(`${tpl.icon} ${tpl.source === "Abrigo" ? "Adotaste" : "Compraste"} um/a ${tpl.breed} chamado/a ${petName}!`, "positive");
   showToast(`${petName} juntou-se à família!`);
+  closeCustomModal();
   saveGame();
   renderGame();
   renderPetsSection();
 }
 
 function interactWithPet(petId, action) {
+  if (typeof isPlayerInPrison === "function" && isPlayerInPrison()) {
+    showToast("Os teus animais estão ao cuidado de familiares enquanto cumpres pena.");
+    return;
+  }
   const pets = ensurePetsState();
   const pet = pets.find(p => p.id === petId);
   if (!pet) return;
@@ -5997,6 +7836,7 @@ function processPetsPeriod(stepMonths = 12) {
   if (!pets.length) return;
   const months = Math.max(1, Number(stepMonths) || 12);
   const ratio = months / 12;
+  const inPrison = typeof isPlayerInPrison === "function" && isPlayerInPrison();
   let totalCost = 0;
 
   const survivors = [];
@@ -6004,11 +7844,12 @@ function processPetsPeriod(stepMonths = 12) {
     pet.interactedThisPeriod = false;
     pet.ageMonths = (Number(pet.ageMonths) || (pet.age || 0) * 12) + months;
     pet.age = Math.floor(pet.ageMonths / 12);
-    totalCost += Math.round((pet.monthlyCost || 30) * months);
-    pet.happiness = clamp((pet.happiness ?? 80) - Math.round(6 * ratio), 20, 100);
+    const boardingExtra = inPrison ? 25 : 0;
+    totalCost += Math.round(((pet.monthlyCost || 30) + boardingExtra) * months);
+    pet.happiness = clamp((pet.happiness ?? 80) - Math.round((inPrison ? 9 : 6) * ratio), 20, 100);
     if (pet.age >= pet.maxAge * 0.75) {
       pet.health = clamp((pet.health ?? 80) - Math.round(randomNumber(8, 16) * ratio), 0, 100);
-    } else if (Math.random() < 0.12 * ratio) {
+    } else if (!inPrison && Math.random() < 0.12 * ratio) {
       pet.health = clamp((pet.health ?? 90) - 18, 10, 100);
       addEvent(`🩺 ${pet.name} (${pet.breed}) adoeceu e precisa de ir ao veterinário.`, "negative");
     }
@@ -6017,7 +7858,7 @@ function processPetsPeriod(stepMonths = 12) {
       game.player.happiness = clamp(game.player.happiness - 14);
       addEvent(`🕯️ O teu querido ${pet.breed} ${pet.name} faleceu de velhice aos ${pet.age} anos.`, "negative");
     } else {
-      game.player.happiness = clamp(game.player.happiness + 2 * ratio);
+      if (!inPrison) game.player.happiness = clamp(game.player.happiness + 2 * ratio);
       survivors.push(pet);
     }
   });
@@ -6025,7 +7866,7 @@ function processPetsPeriod(stepMonths = 12) {
   game.pets = survivors;
   if (totalCost > 0) {
     game.player.bank -= totalCost;
-    addFinanceEvent(`Alimentação e cuidados de animais (${months}m): -${money(totalCost)}.`);
+    addFinanceEvent(`${inPrison ? "Hotel/cuidados familiares de animais" : "Alimentação e cuidados de animais"} (${months}m): -${money(totalCost)}.`);
   }
 }
 
@@ -6042,7 +7883,7 @@ function renderPetsSection() {
         <div class="person-card" style="flex-direction:column; align-items:stretch; gap:8px;">
           <div>
             <strong>${pet.icon} ${escapeHTML(pet.name)} · ${escapeHTML(pet.breed)}</strong>
-            <small style="display:block;">Idade: ${pet.age} anos · Saúde: ${Math.round(pet.health)}% · Felicidade: ${Math.round(pet.happiness)}% · ${money(pet.monthlyCost)}/mês</small>
+            <small style="display:block;">Idade: ${pet.age} anos · Saúde: ${Math.round(pet.health)}% · Felicidade: ${Math.round(pet.happiness)}% · ${money(pet.monthlyCost)}/mês${pet.needsStable ? " (c/ estábulo)" : ""}</small>
           </div>
           <div style="display:flex; gap:6px;">
             <button type="button" class="small-btn" style="flex:1;" ${pet.interactedThisPeriod ? "disabled" : ""} onclick="interactWithPet('${pet.id}', 'play')">🎾 Passear / Brincar</button>
@@ -6054,15 +7895,16 @@ function renderPetsSection() {
     html += `</div></div>`;
   }
 
-  html += `<div class="panel"><h3>🏠 Abrigo & Criadores</h3><p class="muted" style="margin:4px 0 10px;">Adota num abrigo ou escolhe uma raça. Todos têm alimentação mensal e consultas veterinárias.</p><div class="button-list">`;
+  html += `<div class="panel"><h3>🏠 Abrigo & Criadores</h3><p class="muted" style="margin:4px 0 10px;">Escolhe o teu companheiro e personaliza o nome. Cavalos sem quinta própria incluem aluguer de estábulo.</p><div class="button-list">`;
   (PETS_CATALOG || []).forEach(p => {
+    const horseNote = (p.species === "Cavalo" || p.id === "horse") && !playerHasSpaciousHomeForHorse() ? " (+140 €/mês estábulo)" : "";
     html += `
       <div class="sport-plan-card">
         <div style="flex:1; min-width:0;">
           <strong style="display:block; font-size:0.88rem;">${p.icon} ${escapeHTML(p.breed)} · ${escapeHTML(p.source)}</strong>
-          <small class="muted">${escapeHTML(p.desc)} · ${money(p.monthlyCost)}/mês</small>
+          <small class="muted">${escapeHTML(p.desc)} · ${money(p.monthlyCost)}/mês${horseNote}</small>
         </div>
-        <button type="button" class="small-btn" onclick="adoptOrBuyPet('${p.id}')">${money(p.price)}</button>
+        <button type="button" class="small-btn" onclick="openAdoptPetModal('${p.id}')">${money(p.price)}</button>
       </div>
     `;
   });
@@ -6196,15 +8038,9 @@ function resolveCourtTrial(crimeId, lawyerId, fine, rawYears, payBail) {
   addFinanceEvent(`Multa judicial: -${money(fine)}.`);
 
   if (finalYears > 0 && player.age >= 18) {
-    player.prisonYears = finalYears;
-    player.prisonMonths = finalYears * 12;
-    player.prisonTotalMonths = finalYears * 12;
-    player.prisonBehavior = 55;
-    if (player.job && !player.retired) { player.job = ""; player.salary = 0; }
-    player.health = clamp(player.health - 6);
-    player.happiness = clamp(player.happiness - 18);
-    addEvent(`⚖️ Condenação: ${finalYears} ano(s) de prisão + multa de ${money(fine)} por ${crime.label}.`, "negative");
-    addLocalNews({ category: "🚨 Polícia", tone: "negative", title: `Tribunal condena ${player.name} ${player.surname} a ${finalYears} ano(s) de prisão.` });
+    closeCustomModal();
+    enterPrisonSentence(crime.label, finalYears, fine);
+    return;
   } else {
     player.happiness = clamp(player.happiness - 8);
     addEvent(`⚖️ Pena suspensa + multa de ${money(fine)} por ${crime.label}.`, "negative");
@@ -6215,85 +8051,706 @@ function resolveCourtTrial(crimeId, lawyerId, fine, rawYears, payBail) {
   renderGame();
 }
 
-function openPrisonHubModal() {
-  const player = game.player;
-  const pMonths = Number(player.prisonMonths) || 0;
-  if (pMonths <= 0) { showToast("Não estás preso/a."); return; }
-  const totalM = Number(player.prisonTotalMonths) || pMonths;
-  const servedRatio = totalM > 0 ? (totalM - pMonths) / totalM : 0;
-  const behavior = clamp(Number(player.prisonBehavior ?? 55));
-  const used = Boolean(player.didPrisonActivityThisPeriod);
-  const modal = $("customModal");
-  if (!modal) return;
+/* =========================================
+   MODO PRISÃO — REALIDADE SEPARADA
+========================================= */
 
-  modal.innerHTML = `
-    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Vida na Prisão">
-      <h3>🔒 Estabelecimento Prisional</h3>
-      <div class="info-row"><span>Pena Restante</span><strong>${pMonths} meses</strong></div>
-      <div class="info-row"><span>Bom Comportamento</span><strong>${Math.round(behavior)}%</strong></div>
-      <p class="muted" style="margin:6px 0 10px;">Gere o teu tempo na prisão — bom comportamento permite pedir liberdade condicional após metade da pena.</p>
+let activePrisonTabId = "prisonCellTab";
+
+function generatePrisonInmates(playerSex) {
+  const inmateSex = playerSex === "Feminino" ? "Feminino" : "Masculino";
+  const factions = ["veterans", "syndicate", "church", null, null];
+  const crimes = typeof PRISON_INMATE_CRIMES !== "undefined" ? PRISON_INMATE_CRIMES : ["Fraude", "Assalto"];
+  const list = [];
+  for (let i = 0; i < 5; i++) {
+    const id = createId("inmate");
+    const name = generateName(inmateSex);
+    const surname = randomFrom(sampleSurnames);
+    list.push({
+      id,
+      name,
+      surname,
+      sex: inmateSex,
+      age: randomNumber(21, 56),
+      crime: randomFrom(crimes),
+      strength: randomNumber(35, 92),
+      factionId: factions[i] || null,
+      relationship: randomNumber(25, 55),
+      interactedThisPeriod: false,
+      avatarCustom: createNpcAvatarCustom(inmateSex, id)
+    });
+  }
+  return list;
+}
+
+function initPrisonState(crimeLabel = "Crime Grave", years = 1) {
+  const player = game?.player;
+  const facility = (typeof PRISON_FACILITIES !== "undefined" && PRISON_FACILITIES[player?.country])
+    ? PRISON_FACILITIES[player.country]
+    : `Estabelecimento Prisional de ${player?.city || "Lisboa"}`;
+  return {
+    facility,
+    inmateCode: `#${randomNumber(1200, 9899)}`,
+    crimeLabel,
+    totalMonths: Math.max(12, years * 12),
+    prisonCash: 80,
+    respect: 25,
+    behavior: 55,
+    factionId: null,
+    solitaryMonths: 0,
+    inventory: [],
+    inmates: generatePrisonInmates(player?.sex || "Masculino"),
+    events: [
+      {
+        message: `🚪 As grades fecharam-se atrás de ti em ${facility}. Pena: ${years} ano(s) por ${crimeLabel}.`,
+        type: "negative",
+        age: player?.age || 18
+      }
+    ],
+    routineUsedThisPeriod: false,
+    visitUsedThisPeriod: false,
+    appealUsedThisPeriod: false
+  };
+}
+
+function ensurePrisonState() {
+  if (!game || !game.player) return null;
+  if (!game.prison || typeof game.prison !== "object") {
+    const yrs = Math.max(1, Math.ceil((Number(game.player.prisonMonths) || 12) / 12));
+    game.prison = initPrisonState("Condenação Judicial", yrs);
+  }
+  game.prison.inmates ??= generatePrisonInmates(game.player.sex || "Masculino");
+  game.prison.inventory ??= [];
+  game.prison.events ??= [];
+  game.prison.prisonCash = Math.max(0, Math.round(Number(game.prison.prisonCash) || 0));
+  game.prison.respect = clamp(Number(game.prison.respect ?? 25));
+  game.prison.behavior = clamp(Number(game.prison.behavior ?? 55));
+  game.prison.solitaryMonths = Math.max(0, Number(game.prison.solitaryMonths) || 0);
+  return game.prison;
+}
+
+function addPrisonEvent(message, type = "neutral") {
+  const ps = ensurePrisonState();
+  if (!ps) return;
+  ps.events.unshift({ message, type, age: game.player.age });
+  ps.events = ps.events.slice(0, 25);
+  addEvent(`[Prisão] ${message}`, type);
+}
+
+function enterPrisonSentence(crimeLabel, finalYears, fine = 0) {
+  const player = game.player;
+  player.prisonYears = finalYears;
+  player.prisonMonths = finalYears * 12;
+  player.prisonTotalMonths = finalYears * 12;
+  player.prisonBehavior = 55;
+  player.didPrisonActivityThisPeriod = false;
+
+  // Consequências reais no mundo exterior
+  if (player.job && !player.retired) {
+    player.job = "";
+    player.salary = 0;
+    player.employer = "";
+  }
+  if (game.sports && game.sports.subscriptions && Object.keys(game.sports.subscriptions).length > 0) {
+    game.sports.subscriptions = {};
+  }
+  if (game.socialMedia && game.socialMedia.active) {
+    const lost = Math.round(game.socialMedia.followers * 0.25);
+    game.socialMedia.followers = Math.max(0, game.socialMedia.followers - lost);
+    game.socialMedia.scandalActive = true;
+    game.socialMedia.fame = clamp(game.socialMedia.fame - 12);
+  }
+
+  // Impacto imediato no cônjuge / parceiro
+  const partner = (game.family || []).find(f => f.alive && ["Esposa", "Marido", "Cônjuge", "Namorada", "Namorado"].includes(f.relation));
+  if (partner) {
+    partner.relationship = clamp((partner.relationship ?? 60) - 24);
+    const isMarried = ["Esposa", "Marido", "Cônjuge"].includes(partner.relation);
+    if (isMarried && (partner.relationship < 42 || finalYears >= 6) && Math.random() < 0.45) {
+      partner.relation = "Ex-Cônjuge";
+      partner.maritalStatus = "Divorciado/a";
+      partner.inPast = true;
+      player.maritalRegime = null;
+      addEvent(`💔 ${partner.name} não aguentou a tua condenação a prisão e pediu o divórcio!`, "negative");
+    }
+  }
+
+  player.health = clamp(player.health - 6);
+  player.happiness = clamp(player.happiness - 22);
+  game.prison = initPrisonState(crimeLabel, finalYears);
+  activePrisonTabId = "prisonCellTab";
+
+  addEvent(`⚖️ Condenação: ${finalYears} ano(s) de prisão${fine > 0 ? ` + multa de ${money(fine)}` : ""} por ${crimeLabel}.`, "negative");
+  addLocalNews({ category: "🚨 Polícia", tone: "negative", title: `Tribunal condena ${player.name} ${player.surname} a ${finalYears} ano(s) de prisão efetiva.` });
+
+  saveGame();
+  renderGame();
+  showEventNotificationModal(
+    "🔒 Entrada na Penitenciária",
+    `Foste transferido/a para ${game.prison.facility} (${game.prison.inmateCode}) para cumprir ${finalYears} ano(s) de pena.\n\nA tua vida cá fora ficou em pausa até cumprires a pena, conseguires liberdade condicional ou preparares uma fuga.`
+  );
+}
+
+function exitPrisonSentence(reason = "completed") {
+  const player = game.player;
+  const ps = game.prison;
+  const leftoverCash = Math.max(0, Number(ps?.prisonCash) || 0);
+  if (leftoverCash > 0) {
+    player.bank += leftoverCash;
+    addFinanceEvent(`Pecúlio prisional devolvido à saída: +${money(leftoverCash)}.`);
+  }
+  player.prisonMonths = 0;
+  player.prisonYears = 0;
+  game.prison = null;
+
+  let title = "🔓 Liberdade!";
+  let msg = "Cumpriste a tua pena e regressaste ao mundo exterior!";
+  if (reason === "parole") {
+    title = "🕊️ Liberdade Condicional";
+    msg = "O tribunal concedeu-te liberdade condicional pelo teu bom comportamento. Bem-vindo/a de volta!";
+  } else if (reason === "appeal") {
+    title = "⚖️ Recurso Ganho!";
+    msg = "O teu advogado ganhou o recurso e o juiz ordenou a tua libertação imediata!";
+  } else if (reason === "escape") {
+    title = "🏃 Fuga Bem-Sucedida!";
+    msg = "Conseguiste escapar da penitenciária! Regressaste ao exterior com cadastro ativo — podes tentar imigrar ou limpar o registo.";
+  }
+
+  player.happiness = clamp(player.happiness + 18);
+  addEvent(`${title} ${msg}`, "positive");
+  saveGame();
+  renderGame();
+  showEventNotificationModal(title, msg);
+}
+
+function showPrisonTab(tabId) {
+  activePrisonTabId = tabId || "prisonCellTab";
+  document.querySelectorAll(".prison-tab-content").forEach(el => el.classList.add("hidden"));
+  const target = $(activePrisonTabId);
+  if (target) target.classList.remove("hidden");
+  document.querySelectorAll(".prison-nav-btn").forEach(b => b.classList.toggle("active", b.dataset.prisonTab === activePrisonTabId));
+}
+
+function formatPrisonRemaining(months) {
+  const m = Math.max(0, Math.round(Number(months) || 0));
+  const yrs = Math.floor(m / 12);
+  const rem = m % 12;
+  if (yrs > 0 && rem > 0) return `${yrs}a ${rem}m`;
+  if (yrs > 0) return `${yrs} ${yrs === 1 ? "ano" : "anos"}`;
+  return `${rem} ${rem === 1 ? "mês" : "meses"}`;
+}
+
+function calculatePrisonEscapeChance() {
+  const ps = ensurePrisonState();
+  if (!ps) return 0.12;
+  let chance = 0.12;
+  const fac = (PRISON_FACTIONS || []).find(f => f.id === ps.factionId);
+  if (fac?.escapeBonus) chance += fac.escapeBonus;
+  (ps.inventory || []).forEach(itemId => {
+    const it = (PRISON_COMMISSARY_ITEMS || []).find(x => x.id === itemId);
+    if (it?.escapeBonus) chance += it.escapeBonus;
+  });
+  const allies = (ps.inmates || []).filter(i => i.relationship >= 72).length;
+  chance += Math.min(0.16, allies * 0.05);
+  return clamp(chance, 0.10, 0.86);
+}
+
+function renderPrisonReality() {
+  if (!game || !game.player) return;
+  const player = game.player;
+  const ps = ensurePrisonState();
+  const pMonths = Math.max(0, Number(player.prisonMonths) || 0);
+
+  if ($("prisonAvatarContainer")) {
+    $("prisonAvatarContainer").innerHTML = renderAvatarImgHTML(player, false, "Recluso");
+  }
+  if ($("prisonInmateName")) $("prisonInmateName").textContent = `${player.name} ${player.surname}`;
+  if ($("prisonFacilityLabel")) $("prisonFacilityLabel").textContent = `${ps.facility} · ${ps.inmateCode}`;
+  if ($("prisonRemainingBadge")) $("prisonRemainingBadge").textContent = formatPrisonRemaining(pMonths);
+  if ($("prisonAdvanceBtn") && typeof getAdvanceStepOption === "function") {
+    $("prisonAdvanceBtn").textContent = getAdvanceStepOption().btnText;
+  }
+
+  // Stats bars
+  const setBar = (valId, barId, val, color) => {
+    const v = clamp(Math.round(val));
+    if ($(valId)) $(valId).textContent = `${v}%`;
+    if ($(barId)) {
+      $(barId).style.width = `${v}%`;
+      if (color) $(barId).style.backgroundColor = color;
+    }
+  };
+  setBar("prisonHealthVal", "prisonHealthBar", player.health, player.health < 35 ? "#ef4444" : "#22c55e");
+  setBar("prisonHappinessVal", "prisonHappinessBar", player.happiness, "#38bdf8");
+  setBar("prisonBehaviorVal", "prisonBehaviorBar", ps.behavior, "#f59e0b");
+  setBar("prisonRespectVal", "prisonRespectBar", ps.respect, "#a855f7");
+
+  if ($("prisonInmateCode")) $("prisonInmateCode").textContent = ps.inmateCode;
+  if ($("prisonCrimeLabel")) $("prisonCrimeLabel").textContent = ps.crimeLabel || "Condenação";
+  if ($("prisonAgeVal")) $("prisonAgeVal").textContent = `${player.age} anos`;
+  if ($("prisonCashVal")) $("prisonCashVal").textContent = money(ps.prisonCash);
+  const facObj = (PRISON_FACTIONS || []).find(f => f.id === ps.factionId);
+  if ($("prisonFactionLabel")) $("prisonFactionLabel").textContent = facObj ? `${facObj.icon} ${facObj.name}` : "Independente";
+
+  // Solitary banner
+  const solEl = $("prisonSolitaryBanner");
+  if (solEl) {
+    if (ps.solitaryMonths > 0) {
+      solEl.className = "prison-solitary-banner";
+      solEl.innerHTML = `🚨 <strong>Em Cela Solitária (${formatPrisonRemaining(ps.solitaryMonths)})</strong>: Sem acesso ao pátio, oficina ou visitas até cumprir o castigo disciplinar.`;
+    } else {
+      solEl.className = "hidden";
+      solEl.innerHTML = "";
+    }
+  }
+
+  // Tab 1: Routine
+  const routineEl = $("prisonRoutineContainer");
+  if (routineEl) {
+    const inSolitary = ps.solitaryMonths > 0;
+    const used = Boolean(ps.routineUsedThisPeriod);
+    routineEl.innerHTML = `
       <div class="button-list">
-        <button type="button" class="secondary-btn full-width" ${used ? "disabled" : ""} onclick="doPrisonActivity('yard')">💪 Treinar no Pátio (+Saúde & Forma)</button>
-        <button type="button" class="secondary-btn full-width" ${used ? "disabled" : ""} onclick="doPrisonActivity('workshop')">🔨 Trabalhar na Oficina (+120 € & Comportamento)</button>
-        <button type="button" class="secondary-btn full-width" ${used ? "disabled" : ""} onclick="doPrisonActivity('library')">📚 Estudar na Biblioteca (+Comportamento & Felicidade)</button>
-        <button type="button" class="primary-btn full-width" ${used || servedRatio < 0.45 ? "disabled" : ""} onclick="doPrisonActivity('parole')">🕊️ Pedir Liberdade Condicional ${servedRatio < 0.45 ? "(Após 50% da pena)" : ""}</button>
-        <button type="button" class="danger-btn full-width" ${used ? "disabled" : ""} onclick="doPrisonActivity('escape')">🏃 Tentar Fuga da Prisão (Risco Extremo)</button>
+        <button type="button" class="prison-btn-secondary full-width" ${used || inSolitary ? "disabled" : ""} onclick="doPrisonActivity('yard')">💪 Treinar no Pátio (+Saúde & +Respeito)</button>
+        <button type="button" class="prison-btn-secondary full-width" ${used || inSolitary ? "disabled" : ""} onclick="doPrisonActivity('workshop')">🔨 Trabalhar na Oficina (+140 € Pecúlio & +Comportamento)</button>
+        <button type="button" class="prison-btn-secondary full-width" ${used || inSolitary ? "disabled" : ""} onclick="doPrisonActivity('library')">📚 Estudar na Biblioteca (+Comportamento & +Moral)</button>
+        <button type="button" class="prison-btn-secondary full-width" ${used ? "disabled" : ""} onclick="doPrisonActivity('rest')">🛏️ Descansar & Meditar na Cela (+Saúde & +Moral)</button>
+        <button type="button" class="prison-btn-danger full-width" ${used || inSolitary ? "disabled" : ""} onclick="doPrisonActivity('smuggle')">📦 Esquema de Contrabando (+260 € · Risco de Solitária)</button>
       </div>
-      <button type="button" class="secondary-btn full-width" style="margin-top:12px;" onclick="closeCustomModal()">Fechar</button>
-    </div>
-  `;
-  modal.classList.remove("hidden");
+    `;
+  }
+
+  // Tab 1: Prison events
+  const evEl = $("prisonEventsList");
+  if (evEl) {
+    evEl.innerHTML = (ps.events || []).slice(0, 10).map(ev => `
+      <div class="prison-event-item ${ev.type || "neutral"}">
+        ${escapeHTML(ev.message)}
+        <small>Idade: ${ev.age}</small>
+      </div>
+    `).join("") || `<p class="muted">Silêncio no bloco.</p>`;
+  }
+
+  // Tab 2: Factions & Inmates
+  const facEl = $("prisonFactionsContainer");
+  if (facEl) {
+    facEl.innerHTML = `<div class="prison-list">` + (PRISON_FACTIONS || []).map(f => {
+      const joined = ps.factionId === f.id;
+      return `
+        <div class="prison-card">
+          <div class="prison-card-row">
+            <div class="prison-card-info">
+              <strong>${f.icon} ${escapeHTML(f.name)} ${joined ? "· Membro" : ""}</strong>
+              <small>${escapeHTML(f.desc)}</small>
+            </div>
+            <button type="button" class="${joined ? "prison-btn-danger" : "prison-btn-primary"}" onclick="togglePrisonFaction('${f.id}')">${joined ? "Sair" : "Entrar"}</button>
+          </div>
+        </div>
+      `;
+    }).join("") + `</div>`;
+  }
+
+  const inmEl = $("prisonInmatesList");
+  if (inmEl) {
+    inmEl.innerHTML = (ps.inmates || []).map(inm => {
+      const fObj = (PRISON_FACTIONS || []).find(f => f.id === inm.factionId);
+      const isAlly = inm.relationship >= 72;
+      return `
+        <div class="prison-card">
+          <div class="prison-card-row">
+            <div class="person-avatar">${renderAvatarImgHTML(inm, false, inm.name)}</div>
+            <div class="prison-card-info">
+              <strong>${escapeHTML(inm.name)} ${escapeHTML(inm.surname)} ${isAlly ? "· 🤝 Aliado" : ""}</strong>
+              <small>${escapeHTML(inm.crime)} · Força ${inm.strength} · ${fObj ? `${fObj.icon} ${fObj.name}` : "Independente"}</small>
+              <small>Relação: ${Math.round(inm.relationship)}%</small>
+            </div>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="prison-btn-secondary" style="flex:1;" ${inm.interactedThisPeriod || ps.solitaryMonths > 0 ? "disabled" : ""} onclick="interactPrisonInmate('${inm.id}', 'talk')">💬 Conversar</button>
+            <button type="button" class="prison-btn-secondary" style="flex:1;" ${inm.interactedThisPeriod || ps.solitaryMonths > 0 ? "disabled" : ""} onclick="interactPrisonInmate('${inm.id}', 'gift')">🚬 Cantina (25 €)</button>
+            <button type="button" class="prison-btn-danger" style="flex:1;" ${inm.interactedThisPeriod || ps.solitaryMonths > 0 ? "disabled" : ""} onclick="interactPrisonInmate('${inm.id}', 'fight')">👊 Enfrentar</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  // Tab 3: Commissary
+  const fundsEl = $("prisonFundsContainer");
+  if (fundsEl) {
+    fundsEl.innerHTML = `
+      <div class="prison-info-row"><span>Pecúlio Prisional</span><strong>${money(ps.prisonCash)}</strong></div>
+      <div class="prison-info-row" style="margin-top:6px;"><span>Conta Bancária Exterior</span><strong>${money(player.bank)}</strong></div>
+      <button type="button" class="prison-btn-primary full-width" style="margin-top:10px;" ${player.bank < 200 ? "disabled" : ""} onclick="transferFundsToPrison(200)">💳 Transferir ${money(200)} para o Pecúlio</button>
+    `;
+  }
+
+  const commEl = $("prisonCommissaryList");
+  if (commEl) {
+    const discount = ps.factionId === "syndicate" ? 0.80 : 1.0;
+    commEl.innerHTML = (PRISON_COMMISSARY_ITEMS || []).map(it => {
+      const owned = it.type !== "consumable" && (ps.inventory || []).includes(it.id);
+      const price = Math.round(it.cost * (it.contraband ? discount : 1.0));
+      return `
+        <div class="prison-card">
+          <div class="prison-card-row">
+            <div class="prison-card-info">
+              <strong>${it.icon} ${escapeHTML(it.name)}</strong>
+              <small>${escapeHTML(it.desc)}</small>
+            </div>
+            <button type="button" class="${owned ? "prison-btn-secondary" : "prison-btn-primary"}" ${owned || ps.prisonCash < price ? "disabled" : ""} onclick="buyPrisonCommissaryItem('${it.id}')">${owned ? "Tens" : money(price)}</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  const invEl = $("prisonInventoryList");
+  if (invEl) {
+    if (!ps.inventory.length) {
+      invEl.innerHTML = `<p style="margin:0; color:#94a3b8; font-size:0.84rem;">Sem itens escondidos na cela.</p>`;
+    } else {
+      invEl.innerHTML = ps.inventory.map(id => {
+        const it = (PRISON_COMMISSARY_ITEMS || []).find(x => x.id === id);
+        return it ? `<div class="prison-info-row"><span>${it.icon} ${escapeHTML(it.name)}</span><strong>${it.contraband ? "Contrabando" : "Legal"}</strong></div>` : "";
+      }).join("");
+    }
+  }
+
+  // Tab 4: Justice, Visits & Escape
+  const visEl = $("prisonVisitationList");
+  if (visEl) {
+    const contacts = (game.family || []).filter(f => f.alive && !isPastPerson(f) && (f.age || 0) >= 8).slice(0, 6);
+    if (!contacts.length) {
+      visEl.innerHTML = `<p style="margin:0; color:#94a3b8; font-size:0.84rem;">Sem familiares disponíveis para visita.</p>`;
+    } else {
+      visEl.innerHTML = `<div class="button-list">` + contacts.map(c => `
+        <button type="button" class="prison-btn-secondary full-width" style="text-align:left;" ${ps.visitUsedThisPeriod || ps.solitaryMonths > 0 ? "disabled" : ""} onclick="prisonFamilyContact('${c.id}')">
+          📞 Receber Visita / Ligar a ${escapeHTML(c.name)} (${escapeHTML(c.relation)} · Relação ${Math.round(c.relationship)}%)
+        </button>
+      `).join("") + `</div>`;
+    }
+  }
+
+  const legalEl = $("prisonLegalContainer");
+  if (legalEl) {
+    const totalM = Math.max(pMonths, Number(ps.totalMonths) || pMonths);
+    const servedRatio = totalM > 0 ? (totalM - pMonths) / totalM : 0;
+    const canParole = servedRatio >= 0.45 && ps.solitaryMonths <= 0;
+    const appealCost = 1800;
+    legalEl.innerHTML = `
+      <div class="prison-info-row"><span>Progresso da Pena</span><strong>${Math.round(servedRatio * 100)}% cumprido</strong></div>
+      <div class="button-list" style="margin-top:10px;">
+        <button type="button" class="prison-btn-secondary full-width" ${ps.appealUsedThisPeriod || player.bank < appealCost ? "disabled" : ""} onclick="attemptPrisonAppeal()">⚖️ Contratar Recurso Judicial (${money(appealCost)} da conta)</button>
+        <button type="button" class="prison-btn-primary full-width" ${!canParole || ps.appealUsedThisPeriod ? "disabled" : ""} onclick="attemptPrisonParole()">🕊️ Pedir Liberdade Condicional ${!canParole ? "(Requer 45% da pena)" : ""}</button>
+      </div>
+    `;
+  }
+
+  const escEl = $("prisonEscapeContainer");
+  if (escEl) {
+    const odds = Math.round(calculatePrisonEscapeChance() * 100);
+    escEl.innerHTML = `
+      <div class="prison-info-row"><span>Probabilidade Estimada de Fuga</span><strong>${odds}%</strong></div>
+      <p style="margin:6px 0 10px; color:#94a3b8; font-size:0.82rem;">Aumenta as hipóteses comprando ferramentas de contrabando na Cantina, fazendo aliados no Bloco ou entrando no Sindicato. Se falhares: Solitária + 18 meses na pena.</p>
+      <button type="button" class="prison-btn-danger full-width" ${ps.solitaryMonths > 0 ? "disabled" : ""} onclick="attemptPrisonEscape()">🏃 Executar Plano de Fuga (${odds}% sucesso)</button>
+    `;
+  }
+
+  showPrisonTab(activePrisonTabId);
+}
+
+function openPrisonHubModal() {
+  if (typeof isPlayerInPrison === "function" && isPlayerInPrison()) {
+    renderGame();
+    showPrisonTab("prisonCellTab");
+  } else {
+    showToast("Não estás preso/a.");
+  }
 }
 
 function doPrisonActivity(action) {
   const player = game.player;
-  if (!(player.prisonMonths > 0) || player.didPrisonActivityThisPeriod) return;
+  const ps = ensurePrisonState();
+  if (!ps || !(player.prisonMonths > 0) || ps.routineUsedThisPeriod) return;
+  if (ps.solitaryMonths > 0 && action !== "rest") { showToast("Estás na solitária."); return; }
+
+  ps.routineUsedThisPeriod = true;
   player.didPrisonActivityThisPeriod = true;
-  player.prisonBehavior = clamp(Number(player.prisonBehavior ?? 55));
 
   if (action === "yard") {
-    player.health = clamp(player.health + 6);
+    player.health = clamp(player.health + 7);
     player.happiness = clamp(player.happiness + 4);
-    addEvent("💪 Treinaste no pátio da prisão e mantiveste a forma.", "positive");
+    ps.respect = clamp(ps.respect + 8);
+    addPrisonEvent("💪 Treinaste pesado no pátio sob o olhar dos reclusos (+Saúde, +Respeito).", "positive");
   } else if (action === "workshop") {
-    player.bank += 120;
-    player.prisonBehavior = clamp(player.prisonBehavior + 10);
-    addFinanceEvent("Trabalho prisional: +120 €.");
-    addEvent("🔨 Trabalhaste na oficina da prisão (+120 € e bom comportamento).", "positive");
+    ps.prisonCash += 140;
+    ps.behavior = clamp(ps.behavior + 10);
+    addPrisonEvent("🔨 Trabalhaste na oficina prisional (+140 € pecúlio, +Bom Comportamento).", "positive");
   } else if (action === "library") {
-    player.happiness = clamp(player.happiness + 6);
-    player.prisonBehavior = clamp(player.prisonBehavior + 12);
-    addEvent("📚 Passaste o período na biblioteca da prisão a ler e estudar.", "positive");
-  } else if (action === "parole") {
-    const chance = clamp((player.prisonBehavior - 35) / 80, 0.15, 0.85);
-    if (Math.random() < chance) {
-      player.prisonMonths = 0;
-      player.prisonYears = 0;
-      addEvent("🕊️ O juiz concedeu-te liberdade condicional por bom comportamento!", "positive");
-      showToast("Libertado/a em condicional!");
+    player.happiness = clamp(player.happiness + 7);
+    ps.behavior = clamp(ps.behavior + 12);
+    addPrisonEvent("📚 Estudaste na biblioteca da prisão (+Comportamento e Moral).", "positive");
+  } else if (action === "rest") {
+    player.health = clamp(player.health + 6);
+    player.happiness = clamp(player.happiness + 8);
+    addPrisonEvent("🛏️ Descansaste e mantiveste a mente focada na tua cela.", "neutral");
+  } else if (action === "smuggle") {
+    const caughtChance = ps.factionId === "syndicate" ? 0.24 : 0.38;
+    if (Math.random() < caughtChance) {
+      ps.solitaryMonths += 6;
+      ps.behavior = clamp(ps.behavior - 22);
+      player.happiness = clamp(player.happiness - 10);
+      addPrisonEvent("🚨 Guardas intercetaram o teu contrabando! 6 meses na solitária.", "negative");
+      showToast("Apanhado/a! Solitária!");
     } else {
-      addEvent("⚖️ O teu pedido de liberdade condicional foi recusado.", "negative");
-      showToast("Pedido recusado.");
-    }
-  } else if (action === "escape") {
-    if (Math.random() < 0.22) {
-      player.prisonMonths = 0;
-      player.prisonYears = 0;
-      addEvent("🏃 Conseguiste fugir da prisão! Agora vives com cadastro ativo.", "positive");
-      addLocalNews({ category: "🚨 Polícia", tone: "negative", title: `Fuga cinematográfica! ${player.name} ${player.surname} escapa do estabelecimento prisional!` });
-      showToast("Fuga bem-sucedida!");
-    } else {
-      player.prisonMonths += 24;
-      player.prisonYears = Math.ceil(player.prisonMonths / 12);
-      player.prisonBehavior = clamp(player.prisonBehavior - 35);
-      addEvent("🚨 Foste apanhado/a na tentativa de fuga! +2 anos adicionados à pena.", "negative");
-      showToast("Apanhado/a! +2 anos de pena.");
+      ps.prisonCash += 260;
+      ps.respect = clamp(ps.respect + 10);
+      ps.behavior = clamp(ps.behavior - 6);
+      addPrisonEvent("📦 O esquema de contrabando no bloco rendeu +260 € de pecúlio!", "positive");
+      showToast("+260 € no pecúlio!");
     }
   }
 
-  closeCustomModal();
+  player.prisonBehavior = ps.behavior;
   saveGame();
   renderGame();
+}
+
+function togglePrisonFaction(factionId) {
+  const ps = ensurePrisonState();
+  if (!ps) return;
+  const fac = (PRISON_FACTIONS || []).find(f => f.id === factionId);
+  if (!fac) return;
+  if (ps.factionId === factionId) {
+    ps.factionId = null;
+    addPrisonEvent(`Saíste da facção ${fac.name}.`, "neutral");
+  } else {
+    ps.factionId = factionId;
+    ps.respect = clamp(ps.respect + fac.respectBonus);
+    ps.behavior = clamp(ps.behavior - fac.behaviorPenalty);
+    addPrisonEvent(`${fac.icon} Juntaste-te à facção "${fac.name}".`, "positive");
+  }
+  saveGame();
+  renderGame();
+}
+
+function interactPrisonInmate(inmateId, mode) {
+  const ps = ensurePrisonState();
+  if (!ps || ps.solitaryMonths > 0) return;
+  const inm = (ps.inmates || []).find(i => i.id === inmateId);
+  if (!inm || inm.interactedThisPeriod) return;
+  inm.interactedThisPeriod = true;
+
+  if (mode === "talk") {
+    const gain = randomNumber(8, 16);
+    inm.relationship = clamp(inm.relationship + gain);
+    game.player.happiness = clamp(game.player.happiness + 3);
+    addPrisonEvent(`💬 Conversaste com ${inm.name} ${inm.surname} no pátio (+${gain}% relação).`, "positive");
+  } else if (mode === "gift") {
+    if (ps.prisonCash < 25) {
+      inm.interactedThisPeriod = false;
+      showToast("Precisas de 25 € de pecúlio.");
+      return;
+    }
+    ps.prisonCash -= 25;
+    inm.relationship = clamp(inm.relationship + 22);
+    ps.respect = clamp(ps.respect + 5);
+    addPrisonEvent(`🚬 Partilhaste artigos da cantina com ${inm.name} (+22% relação, +Respeito).`, "positive");
+  } else if (mode === "fight") {
+    const playerPower = game.player.health * 0.6 + ps.respect * 0.5 + (ps.factionId === "veterans" ? 15 : 0);
+    if (playerPower + randomNumber(-15, 20) >= inm.strength) {
+      ps.respect = clamp(ps.respect + 18);
+      ps.behavior = clamp(ps.behavior - 18);
+      inm.relationship = clamp(inm.relationship - 35);
+      addPrisonEvent(`👊 Venceste uma briga contra ${inm.name} no pátio! O teu respeito disparou.`, "neutral");
+      if (Math.random() < 0.45) {
+        ps.solitaryMonths += 3;
+        addPrisonEvent("🚨 Os guardas separaram a luta: 3 meses de solitária.", "negative");
+      }
+    } else {
+      game.player.health = clamp(game.player.health - 18);
+      ps.respect = clamp(ps.respect - 10);
+      ps.behavior = clamp(ps.behavior - 14);
+      inm.relationship = clamp(inm.relationship - 30);
+      addPrisonEvent(`🤕 Perdeste a luta contra ${inm.name} e foste para a enfermaria (-18% Saúde).`, "negative");
+    }
+  }
+  saveGame();
+  renderGame();
+}
+
+function transferFundsToPrison(amount = 200) {
+  const ps = ensurePrisonState();
+  if (!ps || game.player.bank < amount) { showToast("Saldo insuficiente na conta exterior."); return; }
+  game.player.bank -= amount;
+  ps.prisonCash += amount;
+  addFinanceEvent(`Transferência para pecúlio prisional: -${money(amount)}.`);
+  addPrisonEvent(`💳 Recebeste ${money(amount)} no teu pecúlio da cantina.`, "positive");
+  saveGame();
+  renderGame();
+}
+
+function buyPrisonCommissaryItem(itemId) {
+  const ps = ensurePrisonState();
+  const it = (PRISON_COMMISSARY_ITEMS || []).find(x => x.id === itemId);
+  if (!ps || !it) return;
+  const discount = (ps.factionId === "syndicate" && it.contraband) ? 0.80 : 1.0;
+  const price = Math.round(it.cost * discount);
+  if (ps.prisonCash < price) { showToast("Pecúlio insuficiente."); return; }
+  if (it.type !== "consumable" && ps.inventory.includes(it.id)) return;
+
+  ps.prisonCash -= price;
+  if (it.type === "consumable") {
+    if (it.health) game.player.health = clamp(game.player.health + it.health);
+    if (it.happiness) game.player.happiness = clamp(game.player.happiness + it.happiness);
+    if (it.behavior) ps.behavior = clamp(ps.behavior + it.behavior);
+    addPrisonEvent(`${it.icon} Compraste ${it.name} na cantina.`, "positive");
+  } else {
+    ps.inventory.push(it.id);
+    addPrisonEvent(`${it.icon} Guardaste ${it.name} no esconderijo da cela.`, it.contraband ? "neutral" : "positive");
+  }
+  showToast(`Adquirido: ${it.name}`);
+  saveGame();
+  renderGame();
+}
+
+function prisonFamilyContact(memberId) {
+  const ps = ensurePrisonState();
+  const member = findPersonById(memberId);
+  if (!ps || !member || !member.alive || ps.visitUsedThisPeriod || ps.solitaryMonths > 0) return;
+  ps.visitUsedThisPeriod = true;
+  member.relationship = clamp((member.relationship ?? 50) + 10);
+  game.player.happiness = clamp(game.player.happiness + 10);
+  addPrisonEvent(`📞 Tiveste uma visita emocionante com ${member.name} (${member.relation}). (+10% Moral e Relação)`, "positive");
+  showToast(`Visita de ${member.name}!`);
+  saveGame();
+  renderGame();
+}
+
+function attemptPrisonAppeal() {
+  const ps = ensurePrisonState();
+  const player = game.player;
+  const cost = 1800;
+  if (!ps || ps.appealUsedThisPeriod || player.bank < cost) return;
+  ps.appealUsedThisPeriod = true;
+  player.bank -= cost;
+  addFinanceEvent(`Recurso judicial em tribunal: -${money(cost)}.`);
+  const chance = clamp(0.28 + (ps.behavior / 250), 0.25, 0.72);
+  if (Math.random() < chance) {
+    const cutMonths = Math.max(6, Math.round(player.prisonMonths * 0.40));
+    player.prisonMonths = Math.max(0, player.prisonMonths - cutMonths);
+    player.prisonYears = Math.ceil(player.prisonMonths / 12);
+    if (player.prisonMonths <= 0) {
+      exitPrisonSentence("appeal");
+      return;
+    }
+    addPrisonEvent(`⚖️ Recurso aceite parcialmente! Pena reduzida em ${cutMonths} meses!`, "positive");
+    showToast(`Pena reduzida em ${cutMonths} meses!`);
+  } else {
+    addPrisonEvent("⚖️ O Tribunal da Relação rejeitou o teu recurso.", "negative");
+    showToast("Recurso rejeitado.");
+  }
+  saveGame();
+  renderGame();
+}
+
+function attemptPrisonParole() {
+  const ps = ensurePrisonState();
+  const player = game.player;
+  if (!ps || ps.appealUsedThisPeriod || ps.solitaryMonths > 0) return;
+  const totalM = Math.max(player.prisonMonths, Number(ps.totalMonths) || player.prisonMonths);
+  if (totalM > 0 && (totalM - player.prisonMonths) / totalM < 0.45) {
+    showToast("Precisas de cumprir pelo menos 45% da pena.");
+    return;
+  }
+  ps.appealUsedThisPeriod = true;
+  const chance = clamp((ps.behavior - 30) / 75, 0.15, 0.88);
+  if (Math.random() < chance) {
+    exitPrisonSentence("parole");
+    return;
+  }
+  addPrisonEvent("⚖️ A comissão de liberdade condicional adiou a tua libertação.", "negative");
+  showToast("Liberdade condicional recusada.");
+  saveGame();
+  renderGame();
+}
+
+function attemptPrisonEscape() {
+  const ps = ensurePrisonState();
+  const player = game.player;
+  if (!ps || ps.solitaryMonths > 0) return;
+  const chance = calculatePrisonEscapeChance();
+  if (Math.random() < chance) {
+    addLocalNews({ category: "🚨 Polícia", tone: "negative", title: `Fuga cinematográfica! ${player.name} ${player.surname} escapa de ${ps.facility}!` });
+    exitPrisonSentence("escape");
+    return;
+  }
+  player.prisonMonths += 18;
+  player.prisonYears = Math.ceil(player.prisonMonths / 12);
+  ps.solitaryMonths += 6;
+  ps.behavior = clamp(ps.behavior - 35);
+  ps.inventory = ps.inventory.filter(id => !(PRISON_COMMISSARY_ITEMS || []).find(x => x.id === id)?.contraband);
+  addPrisonEvent("🚨 Fuga falhada! Guardas confiscaram o contrabando: +18 meses de pena e 6 meses de solitária.", "negative");
+  showToast("Fuga falhada! +18 meses e Solitária!");
+  saveGame();
+  renderGame();
+}
+
+function processPrisonPeriod(months) {
+  const ps = ensurePrisonState();
+  if (!ps) return [];
+  const ratio = Math.max(1, Number(months) || 12) / 12;
+  const notices = [];
+
+  ps.routineUsedThisPeriod = false;
+  ps.visitUsedThisPeriod = false;
+  ps.appealUsedThisPeriod = false;
+  (ps.inmates || []).forEach(i => { i.interactedThisPeriod = false; });
+
+  if (ps.solitaryMonths > 0) {
+    ps.solitaryMonths = Math.max(0, ps.solitaryMonths - months);
+    game.player.happiness = clamp(game.player.happiness - Math.round(10 * ratio));
+  }
+  if (ps.inventory.includes("cell_radio")) {
+    game.player.happiness = clamp(game.player.happiness + Math.round(4 * ratio));
+  }
+
+  // Rusga surpresa às celas se tiver contrabando
+  const hasContraband = ps.inventory.some(id => (PRISON_COMMISSARY_ITEMS || []).find(x => x.id === id)?.contraband);
+  if (hasContraband && Math.random() < 0.24 * ratio) {
+    ps.inventory = ps.inventory.filter(id => !(PRISON_COMMISSARY_ITEMS || []).find(x => x.id === id)?.contraband);
+    ps.solitaryMonths += 3;
+    ps.behavior = clamp(ps.behavior - 18);
+    const msg = "🚨 Rusga surpresa à tua cela! Os guardas encontraram e confiscaram o contrabando (3 meses de solitária).";
+    addPrisonEvent(msg, "negative");
+    notices.push(msg);
+  } else if (Math.random() < 0.30 * ratio) {
+    const roll = Math.random();
+    if (roll < 0.35) {
+      if (ps.behavior >= 75 && game.player.prisonMonths > 2) {
+        game.player.prisonMonths = Math.max(1, game.player.prisonMonths - 1);
+        game.player.prisonYears = Math.ceil(game.player.prisonMonths / 12);
+        addPrisonEvent("⭐ O diretor da prisão elogiou o teu comportamento: -1 mês de pena!", "positive");
+      } else {
+        addPrisonEvent("✉️ Recebeste uma carta de apoio vinda do exterior (+5% Moral).", "positive");
+        game.player.happiness = clamp(game.player.happiness + 5);
+      }
+    } else if (roll < 0.70) {
+      const protectedByGang = ps.factionId === "veterans" || ps.factionId === "syndicate";
+      if (protectedByGang) {
+        addPrisonEvent("🦅 Houve tensão no refeitório, mas a tua facção protegeu-te.", "neutral");
+      } else {
+        game.player.health = clamp(game.player.health - 8);
+        addPrisonEvent("⚠️ Foste intimidado/a no pátio durante um motim (-8% Saúde).", "negative");
+      }
+    } else {
+      ps.prisonCash += 40;
+      addPrisonEvent("🧹 Fizeste turno extra de limpeza no bloco (+40 € no pecúlio).", "positive");
+    }
+  }
+  game.player.prisonBehavior = ps.behavior;
+  return notices;
 }
 
 /* =========================================
@@ -6308,13 +8765,15 @@ function ensureWillState() {
 
 function computeHeirInheritanceShare(childId) {
   const livingChildren = (game.family || []).filter(f => f.alive && (f.relation === "Filho" || f.relation === "Filha"));
+  const livingSpouse = (game.family || []).find(f => f.alive && ["Esposa", "Marido", "Cônjuge"].includes(f.relation));
   const netWealth = Math.max(0, getTotalWealth());
   const will = ensureWillState();
   if (will.mode === "charity") return 0;
   if (will.mode === "single" && will.favChildId) {
     return childId === will.favChildId ? netWealth : 0;
   }
-  const basePool = will.mode === "spouse_half" ? Math.round(netWealth * 0.5) : netWealth;
+  // Só divide 50% para cônjuge se houver efetivamente cônjuge vivo
+  const basePool = (will.mode === "spouse_half" && livingSpouse) ? Math.round(netWealth * 0.5) : netWealth;
   return livingChildren.length > 0 ? Math.round(basePool / livingChildren.length) : basePool;
 }
 
@@ -6322,26 +8781,27 @@ function openWillModal() {
   if (!game) return;
   const will = ensureWillState();
   const children = (game.family || []).filter(f => f.alive && (f.relation === "Filho" || f.relation === "Filha"));
+  const livingSpouse = (game.family || []).find(f => f.alive && ["Esposa", "Marido", "Cônjuge"].includes(f.relation));
   const modal = $("customModal");
   if (!modal) return;
 
   modal.innerHTML = `
     <div class="modal-card" role="dialog" aria-modal="true" aria-label="Testamento e Herança">
       <h3>📜 Testamento & Partilha de Herança</h3>
-      <p class="muted" style="margin:4px 0 10px;">Património atual estimável: <strong>${money(Math.max(0, getTotalWealth()))}</strong>. Define como será distribuído aos teus herdeiros.</p>
+      <p class="muted" style="margin:4px 0 10px;">Património atual estimável: <strong>${money(Math.max(0, getTotalWealth()))}</strong> (${(game.properties || []).length} imóveis · ${(game.vehicles || []).length} veículos · ${(game.businesses || []).length} empresas).</p>
       <div class="button-list">
         <button type="button" class="secondary-btn full-width${will.mode === "equal" ? " active-choice-btn" : ""}" style="text-align:left;" onclick="saveWillSettings('equal', null)">
           <strong>⚖️ Dividir igualmente pelos filhos (${children.length})</strong>
-          <small style="display:block; font-weight:500; color:var(--text-muted);">Cada filho recebe uma parte justa do teu património.</small>
+          <small style="display:block; font-weight:500; color:var(--text-muted);">Cada filho recebe uma parte justa + bens de família.</small>
         </button>
         <button type="button" class="secondary-btn full-width${will.mode === "spouse_half" ? " active-choice-btn" : ""}" style="text-align:left;" onclick="saveWillSettings('spouse_half', null)">
           <strong>💍 50% para o Cônjuge + 50% para os Filhos</strong>
-          <small style="display:block; font-weight:500; color:var(--text-muted);">Protege o teu cônjuge e divide o restante pelos filhos.</small>
+          <small style="display:block; font-weight:500; color:var(--text-muted);">${livingSpouse ? `Cônjuge atual: ${escapeHTML(livingSpouse.name)}` : "Sem cônjuge vivo — reverte 100% para os filhos."}</small>
         </button>
         ${children.map(c => `
           <button type="button" class="secondary-btn full-width${will.mode === "single" && will.favChildId === c.id ? " active-choice-btn" : ""}" style="text-align:left;" onclick="saveWillSettings('single', '${c.id}')">
             <strong>👑 Deixar 100% a ${escapeHTML(c.name)} ${escapeHTML(c.surname || game.player.surname)}</strong>
-            <small style="display:block; font-weight:500; color:var(--text-muted);">Herdeiro/a único/a de toda a fortuna familiar.</small>
+            <small style="display:block; font-weight:500; color:var(--text-muted);">Herdeiro/a único/a de toda a fortuna, casas, garagem e empresas.</small>
           </button>
         `).join("")}
         <button type="button" class="secondary-btn full-width${will.mode === "charity" ? " active-choice-btn" : ""}" style="text-align:left;" onclick="saveWillSettings('charity', null)">
@@ -6362,6 +8822,7 @@ function saveWillSettings(mode, favChildId) {
   addEvent("📜 Atualizaste o teu testamento no notário.", "neutral");
   showToast("Testamento atualizado!");
   saveGame();
+  renderGame();
   openWillModal();
 }
 
@@ -6659,7 +9120,7 @@ function openTimeStepSettingsModal() {
     const chosen = setAdvanceMonths(Number(btn.dataset.timestepMonths));
     const opt = getAdvanceStepOption(chosen);
     saveGame();
-    renderHome();
+    renderGame();
     showToast(`Botão alterado para ${opt.btnText}!`);
     openTimeStepSettingsModal();
   });
@@ -6720,6 +9181,53 @@ function continueLegacyAsChild(childId) {
     nextAvatar = createDefaultAvatarCustom(heir.sex, picked);
   }
 
+  // Herança física de imóveis, garagem, terrenos e empresas (se o herdeiro receber quota)
+  const inheritedProperties = [];
+  const inheritedVehicles = [];
+  const inheritedLandPlots = [];
+  const inheritedBusinesses = [];
+  let physicalNetValue = 0;
+
+  if (share > 0 && ensureWillState().mode !== "charity") {
+    (game.properties || []).forEach(p => {
+      const equity = Math.max(0, (p.value || 0) - (p.mortgageRemaining || 0));
+      if (physicalNetValue + equity <= share || inheritedProperties.length === 0) {
+        const copyProp = JSON.parse(JSON.stringify(p));
+        copyProp.mortgageRemaining = 0;
+        copyProp.annualPayment = 0;
+        inheritedProperties.push(copyProp);
+        physicalNetValue += equity;
+      }
+    });
+    (game.vehicles || []).forEach(v => {
+      const equity = Math.max(0, (v.value || 0) - (Number(v.loanRemaining) || 0));
+      if (physicalNetValue + equity <= share) {
+        const copyVeh = JSON.parse(JSON.stringify(v));
+        copyVeh.loanRemaining = 0;
+        copyVeh.loanMonthlyPayment = 0;
+        copyVeh.loanMonthsLeft = 0;
+        inheritedVehicles.push(copyVeh);
+        physicalNetValue += equity;
+      }
+    });
+    (game.landPlots || []).forEach(l => {
+      const val = l.value || 0;
+      if (physicalNetValue + val <= share) {
+        inheritedLandPlots.push(JSON.parse(JSON.stringify(l)));
+        physicalNetValue += val;
+      }
+    });
+    (game.businesses || []).forEach(b => {
+      const val = typeof getBusinessSellValue === "function" ? getBusinessSellValue(b) : (b.investment || 0);
+      if (physicalNetValue + val <= share) {
+        inheritedBusinesses.push(JSON.parse(JSON.stringify(b)));
+        physicalNetValue += val;
+      }
+    });
+  }
+  const lifeInsPayout = Math.max(0, Number(deceased?.lifeInsurance?.payout) || 0);
+  const liquidCashShare = Math.max(0, share - physicalNetValue) + lifeInsPayout;
+
   const nextPlayer = {
     id: createId("player"),
     name: heir.name,
@@ -6735,15 +9243,20 @@ function continueLegacyAsChild(childId) {
     alive: true,
     health: 95,
     happiness: 75,
+    stress: 10,
+    burnout: false,
+    weeklyRoutine: "balanced",
+    lifeInsurance: null,
     education: edu,
     educationLevel: eduLvl,
     job: "",
     salary: 0,
-    bank: share + 500,
+    bank: liquidCashShare + 500,
     debt: 0,
     personalDebt: 0,
+    childSupportMonthly: 0,
     expenses: 0,
-    licenses: { carB: false, bikeAM: false, bikeA1: false, bikeA2: false, bikeA: false },
+    licenses: { carB: Boolean(heir.hasLicenseGift && heirAge >= 18), bikeAM: false, bikeA1: false, bikeA2: false, bikeA: false, boat: false, helicopter: false, plane: false },
     bankAccount: null,
     activeRental: null,
     illness: null,
@@ -6753,6 +9266,7 @@ function continueLegacyAsChild(childId) {
     criminalRecord: false,
     cleanYears: 0,
     jackpotWon: false,
+    vipFameBonus: 0,
     maxAge: randomNumber(80, 108)
   };
 
@@ -6769,22 +9283,28 @@ function continueLegacyAsChild(childId) {
     events: [],
     financeHistory: [],
     localNews: game.localNews || [],
-    properties: [],
-    landPlots: [],
+    properties: inheritedProperties,
+    landPlots: inheritedLandPlots,
     intlRealEstateListings: {},
     landMarket: {},
     realEstateUi: null,
     marketListings: [],
-    businesses: [],
+    businesses: inheritedBusinesses,
+    businessGroups: inheritedBusinesses.length > 0 ? (game.businessGroups || []).map(g => ({ ...g, memberIds: (g.memberIds || []).filter(id => inheritedBusinesses.some(b => b.id === id)) })).filter(g => g.memberIds.length > 0) : [],
     businessMarket: typeof generateBusinessMarket === "function" ? generateBusinessMarket() : [],
-    vehicles: [],
+    vehicles: inheritedVehicles,
     vehicleMarket: null,
     vehicleUi: { tab: "new_cars" },
+    privateStaff: [],
     investments: typeof initInvestmentsState === "function" ? initInvestmentsState() : null,
     sports: typeof initSportsState === "function" ? initSportsState() : null,
     socialMedia: typeof initSocialMediaState === "function" ? initSocialMediaState() : null,
+    phone: typeof initPhoneState === "function" ? initPhoneState() : null,
+    vip: null,
     pets: [],
+    prison: null,
     will: { mode: "equal", favChildId: null },
+    tax: { accountantTier: "none", taxStrategy: "legal", lifestyleTier: "comfortable", ircThisYear: 0, dividendsThisYear: 0, dividendTaxThisYear: 0, auditStrikes: 0, lastReport: null },
     worldMarketEvent: null,
     generation: (game.generation || 1) + 1,
     year: game.year,
@@ -6793,13 +9313,21 @@ function continueLegacyAsChild(childId) {
     advanceMonths: getAdvanceMonths(),
     started: true
   };
+  if (typeof activeBusinessConsoleId !== "undefined") activeBusinessConsoleId = null;
 
   initializeEducation(nextPlayer);
   ensureSchoolRoster();
   generateYearlyMarket();
   generateYearlyCareerOffers();
-  addFinanceEvent(`Herança da ${game.generation - 1}.ª geração: +${money(share)}.`);
-  addEvent(`👑 Herdaste o legado de ${deceased.name} ${deceased.surname} (${game.generation}.ª geração) com ${money(share)}!`, "positive");
+  const physicalParts = [];
+  if (inheritedProperties.length) physicalParts.push(`${inheritedProperties.length} imóvel(is)`);
+  if (inheritedVehicles.length) physicalParts.push(`${inheritedVehicles.length} veículo(s)`);
+  if (inheritedBusinesses.length) physicalParts.push(`${inheritedBusinesses.length} empresa(s)`);
+  if (inheritedLandPlots.length) physicalParts.push(`${inheritedLandPlots.length} terreno(s)`);
+  const physSummary = physicalParts.length ? ` + ${physicalParts.join(", ")}` : "";
+  const lifeInsText = lifeInsPayout > 0 ? ` (inclui ${money(lifeInsPayout)} do Seguro de Vida)` : "";
+  addFinanceEvent(`Herança líquida da ${game.generation - 1}.ª geração: +${money(liquidCashShare)}${lifeInsText}${physSummary}.`);
+  addEvent(`👑 Herdaste o legado de ${deceased.name} ${deceased.surname} (${game.generation}.ª geração): ${money(liquidCashShare)} em conta${lifeInsText}${physSummary}!`, "positive");
   addLocalNews({
     category: "👑 Cidade",
     tone: "positive",
@@ -6807,6 +9335,7 @@ function continueLegacyAsChild(childId) {
   });
 
   $("deathScreen").classList.add("hidden");
+  $("prisonScreen")?.classList.add("hidden");
   $("gameScreen").classList.remove("hidden");
   showTab("homeTab");
   saveGame();
@@ -6821,6 +9350,7 @@ function triggerDeath(cause = "Causas naturais") {
   localStorage.removeItem(SAVE_KEY);
 
   $("gameScreen").classList.add("hidden");
+  $("prisonScreen")?.classList.add("hidden");
   $("deathScreen").classList.remove("hidden");
 
   $("tombstoneName").textContent = `${player.name} ${player.surname}`;
@@ -6830,7 +9360,7 @@ function triggerDeath(cause = "Causas naturais") {
   $("deathReportStats").innerHTML = `
     <div class="info-row"><span>Causa da morte</span><strong style="color: var(--danger-color);">${escapeHTML(cause)}</strong></div>
     <div class="info-row"><span>Património Final</span><strong>${money(getTotalWealth())}</strong></div>
-    <div class="info-row"><span>Profissão</span><strong>${escapeHTML(player.job || "Nenhuma")}</strong></div>
+    <div class="info-row"><span>Profissão</span><strong>${escapeHTML(typeof getPlayerProfessionDisplay === "function" ? getPlayerProfessionDisplay(player, "Nenhuma") : (player.job || "Nenhuma"))}</strong></div>
     <div class="info-row"><span>Escolaridade</span><strong>${escapeHTML(player.education)}</strong></div>
     <div class="info-row"><span>Geração</span><strong>${game.generation || 1}.ª</strong></div>
   `;
@@ -6841,6 +9371,9 @@ function triggerDeath(cause = "Causas naturais") {
   if (heirsSection && heirsList) {
     if (livingChildren.length > 0) {
       heirsSection.classList.remove("hidden");
+      const assetsTag = ((game.properties || []).length + (game.vehicles || []).length + (game.businesses || []).length) > 0
+        ? ` · Inclui bens físicos`
+        : "";
       heirsList.innerHTML = livingChildren.map(c => {
         const heirShare = typeof computeHeirInheritanceShare === "function"
           ? computeHeirInheritanceShare(c.id)
@@ -6850,7 +9383,7 @@ function triggerDeath(cause = "Causas naturais") {
           <div class="person-avatar">${renderAvatarImgHTML(c, false, c.name)}</div>
           <span class="menu-row-text">
             <strong>${escapeHTML(c.name)} ${escapeHTML(c.surname || player.surname)}</strong>
-            <small>${escapeHTML(c.relation)} · ${c.age} anos · Herança (Testamento): ${money(heirShare)}</small>
+            <small>${escapeHTML(c.relation)} · ${c.age} anos · Herança: ${money(heirShare)}${heirShare > 0 ? assetsTag : ""}</small>
           </span>
           <span class="menu-chevron">›</span>
         </button>
@@ -6962,10 +9495,22 @@ function processPeriodStep(stepMonths = 12) {
   player.didCasualThisYear = false;
   player.didLoverThisYear = false;
   player.didPrisonActivityThisPeriod = false;
+  if (game.vip && typeof game.vip === "object") {
+    game.vip.eventUsedThisPeriod = false;
+    game.vip.refreshUsedThisPeriod = false;
+    (game.vip.roster || []).forEach(v => { v.talkedThisPeriod = false; });
+    if (typeof rotateVipLoungeRoster === "function" && Array.isArray(game.vip.roster) && game.vip.roster.length > 0) {
+      rotateVipLoungeRoster(randomNumber(2, 3), 10);
+    }
+  }
 
-  // Prisão proporcional em meses
+  // Prisão proporcional em meses (Modo Prisão — Realidade Separada)
   let prisonMonths = Number(player.prisonMonths) || (Number(player.prisonYears) || 0) * 12;
   if (prisonMonths > 0) {
+    const prisonNotices = processPrisonPeriod(months);
+    prisonNotices.forEach(n => notices.push(n));
+
+    prisonMonths = Number(player.prisonMonths) || prisonMonths;
     const freeMonths = Math.max(0, months - prisonMonths);
     prisonMonths = Math.max(0, prisonMonths - months);
     player.prisonMonths = prisonMonths;
@@ -6983,7 +9528,13 @@ function processPeriodStep(stepMonths = 12) {
       }
     }
     if (prisonMonths === 0) {
-      const freeMsg = "🔓 Cumpriste a tua pena e foste libertado/a da prisão!";
+      const leftoverCash = Math.max(0, Number(game.prison?.prisonCash) || 0);
+      if (leftoverCash > 0) {
+        player.bank += leftoverCash;
+        addFinanceEvent(`Pecúlio prisional devolvido à saída: +${money(leftoverCash)}.`);
+      }
+      game.prison = null;
+      const freeMsg = "🔓 Cumpriste a tua pena e foste libertado/a! Bem-vindo/a de volta ao mundo exterior.";
       addEvent(freeMsg, "positive");
       notices.push(freeMsg);
     }
@@ -7004,6 +9555,9 @@ function processPeriodStep(stepMonths = 12) {
 
   processHousingPeriod(months);
   processVehiclesPeriod(months);
+  if (typeof processPrivateStaffPeriod === "function") {
+    processPrivateStaffPeriod(months);
+  }
   processBusinessesPeriod(months);
   if (typeof processInvestmentsPeriod === "function") {
     processInvestmentsPeriod(months);
@@ -7022,6 +9576,10 @@ function processPeriodStep(stepMonths = 12) {
   }
   settleFinances();
   processHealthPeriod(months);
+  if (typeof processMentalHealthPeriod === "function") {
+    const mhNotices = processMentalHealthPeriod(months);
+    mhNotices.forEach(n => notices.push(n));
+  }
 
   return notices;
 }
@@ -7039,6 +9597,7 @@ function processAnnualRollover() {
   }
 
   processFamilyAgingYear();
+  if (typeof processVipYear === "function") processVipYear();
 
   if (!(player.prisonMonths > 0)) {
     if (player.criminalRecord) {
@@ -7054,6 +9613,8 @@ function processAnnualRollover() {
 
   processSchoolYear();
   processFurtherEducation();
+  const taxNotices = typeof processAnnualTaxesAndAudit === "function" ? processAnnualTaxesAndAudit() : [];
+  if (typeof settleFinances === "function") settleFinances();
   generateYearlyMarket();
   if (typeof generateBusinessMarket === "function") {
     game.businessMarket = generateBusinessMarket();
@@ -7061,7 +9622,7 @@ function processAnnualRollover() {
   generateYearlyCareerOffers();
   generateAnnualLocalNews(2);
 
-  return [];
+  return taxNotices;
 }
 
 function advanceYear() {
@@ -7089,7 +9650,7 @@ function advanceYear() {
 
     if (allNotices.length > 0) {
       showEventNotificationModal("⚠️ Acontecimento", allNotices.join("\n\n"));
-    } else if (Math.random() < (stepMonths / 12) * 0.7) {
+    } else if (!(player.prisonMonths > 0) && Math.random() < (stepMonths / 12) * 0.7) {
       triggerRandomEvent();
     }
     return;
@@ -7111,7 +9672,792 @@ function advanceYear() {
 
   if (allNotices.length > 0) {
     showEventNotificationModal("⚠️ Acontecimento", allNotices.join("\n\n"));
-  } else {
+  } else if (!(player.prisonMonths > 0)) {
     triggerRandomEvent();
   }
 }
+
+/* =========================================
+   SAÚDE MENTAL, STRESS, BURNOUT & ROTINA SEMANAL
+========================================= */
+
+const WEEKLY_ROUTINE_MODES = {
+  relaxed: { id: "relaxed", label: "🌿 Tranquila", desc: "-10 stress/ano · Mais descanso e felicidade", stressDelta: -10, hapDelta: 4, workMult: 0.90 },
+  balanced: { id: "balanced", label: "⚖️ Equilibrada", desc: "Equilíbrio saudável entre trabalho e descanso", stressDelta: 0, hapDelta: 1, workMult: 1.0 },
+  hustle: { id: "hustle", label: "🔥 Alta Performance", desc: "+10 stress/ano · +12% bónus de desempenho/carreira", stressDelta: 10, hapDelta: -3, workMult: 1.12 }
+};
+
+function ensureMentalHealthState(player = game?.player) {
+  if (!player) return { stress: 10, burnout: false, weeklyRoutine: "balanced" };
+  if (!Number.isFinite(Number(player.stress))) player.stress = 12;
+  player.stress = clamp(Math.round(player.stress), 0, 100);
+  if (typeof player.burnout !== "boolean") player.burnout = player.stress >= 88;
+  if (!WEEKLY_ROUTINE_MODES[player.weeklyRoutine]) player.weeklyRoutine = "balanced";
+  return player;
+}
+
+function calcAnnualStressDrivers() {
+  const player = ensureMentalHealthState();
+  const routine = WEEKLY_ROUTINE_MODES[player.weeklyRoutine] || WEEKLY_ROUTINE_MODES.balanced;
+  const drivers = [];
+  let delta = routine.stressDelta;
+  if (routine.stressDelta !== 0) {
+    drivers.push({ label: `Rotina ${routine.label}`, delta: routine.stressDelta });
+  }
+
+  // Emprego exigente
+  if (player.job && !player.retired) {
+    const jobStress = (Number(player.salary) || 0) >= 60000 ? 7 : 4;
+    delta += jobStress;
+    drivers.push({ label: `Trabalho (${player.job})`, delta: jobStress });
+  }
+
+  // Empresas (sem gerente geram muito mais stress; com gerente muito menos)
+  const businesses = game?.businesses || [];
+  if (businesses.length > 0) {
+    let bizStress = 0;
+    let unmanaged = 0;
+    businesses.forEach(b => {
+      const hasMgr = (b.employees || []).some(e => e.alive !== false && (e.bizRole === "manager" || e.bizRole === "submanager"));
+      if (hasMgr) bizStress += 2;
+      else { bizStress += 8; unmanaged++; }
+    });
+    delta += bizStress;
+    drivers.push({
+      label: `Gestão de ${businesses.length} empresa(s)${unmanaged > 0 ? ` (${unmanaged} sem gerente)` : " (delegadas)"}`,
+      delta: bizStress
+    });
+  }
+
+  // Dívidas pessoais
+  if ((Number(player.personalDebt) || 0) > 1000) {
+    const debtStress = Math.min(12, Math.max(4, Math.round((player.personalDebt || 0) / 5000)));
+    delta += debtStress;
+    drivers.push({ label: "Pressão de dívidas pessoais", delta: debtStress });
+  }
+
+  // Fatores protetores (Desporto, Animais, Parceiro feliz)
+  const activeSports = Object.keys(game?.sports?.subscriptions || {}).length;
+  if (activeSports > 0) {
+    const spCut = -Math.min(10, activeSports * 5);
+    delta += spCut;
+    drivers.push({ label: "Desporto regular", delta: spCut });
+  }
+  const petsCount = (game?.pets || []).length;
+  if (petsCount > 0) {
+    const petCut = -Math.min(6, petsCount * 3);
+    delta += petCut;
+    drivers.push({ label: "Companhia de animais", delta: petCut });
+  }
+  const happyPartner = (game?.family || []).some(f => f.alive && ["Esposa", "Marido", "Cônjuge", "Namorado", "Namorada"].includes(f.relation) && (f.relationship || 0) >= 70);
+  if (happyPartner) {
+    delta -= 5;
+    drivers.push({ label: "Apoio amoroso", delta: -5 });
+  }
+  if (player.age < 18) {
+    delta = Math.min(delta, 2) - 4;
+  }
+
+  return { delta, drivers, routine };
+}
+
+function processMentalHealthPeriod(stepMonths = 12) {
+  if (!game || !game.player || !game.player.alive) return [];
+  const player = ensureMentalHealthState();
+  const months = Math.max(1, Number(stepMonths) || 12);
+  const ratio = months / 12;
+  const notices = [];
+  const { delta, routine } = calcAnnualStressDrivers();
+
+  const shift = Math.round(delta * ratio);
+  player.stress = clamp(player.stress + shift, 0, 100);
+  if (routine.hapDelta !== 0 && player.age >= 18) {
+    player.happiness = clamp(player.happiness + Math.round(routine.hapDelta * ratio));
+  }
+
+  // Bónus de produtividade da rotina Alta Performance (se não estiver em Burnout)
+  if (!player.burnout && routine.id === "hustle" && player.job && !player.retired && Math.random() < 0.22 * ratio) {
+    const bonus = Math.max(300, Math.round((player.salary || 18000) * 0.06));
+    player.bank += bonus;
+    addFinanceEvent(`Bónus de Alta Performance no trabalho: +${money(bonus)}.`);
+    addEvent(`🔥 O teu ritmo intenso rendeu um bónus de produtividade de ${money(bonus)}!`, "positive");
+  }
+
+  // Ativação ou recuperação de Burnout
+  if (player.stress >= 88) {
+    const wasBurnout = player.burnout;
+    player.burnout = true;
+    player.health = clamp(player.health - Math.max(3, Math.round(8 * ratio)));
+    player.happiness = clamp(player.happiness - Math.max(4, Math.round(12 * ratio)));
+    if (!wasBurnout) {
+      const msg = "🔥 Entraste em Burnout! O stress extremo está a afetar a tua saúde e felicidade. Contrata gerentes, reduz a rotina ou faz terapia/férias.";
+      addEvent(msg, "negative");
+      notices.push(msg);
+    }
+  } else if (player.burnout && player.stress <= 62) {
+    player.burnout = false;
+    addEvent("🌿 Recuperaste totalmente do Burnout! A tua mente está novamente equilibrada.", "positive");
+  }
+
+  return notices;
+}
+
+function setWeeklyRoutine(routineId) {
+  if (!game || !game.player || !WEEKLY_ROUTINE_MODES[routineId]) return;
+  const player = ensureMentalHealthState();
+  player.weeklyRoutine = routineId;
+  const spec = WEEKLY_ROUTINE_MODES[routineId];
+  showToast(`Rotina alterada para ${spec.label}`);
+  saveGame();
+  renderGame();
+  openMentalHealthModal();
+}
+
+function doMentalHealthAction(actionId) {
+  if (!game || !game.player) return;
+  if (isPlayerInPrison()) { showToast("Indisponível na prisão."); return; }
+  const player = ensureMentalHealthState();
+  const actions = {
+    meditation: { label: "Meditação & Caminhada", cost: 0, stressCut: 10, hapGain: 4, healthGain: 2, icon: "🧘" },
+    therapy: { label: "Sessão de Psicólogo", cost: 95, stressCut: 22, hapGain: 7, healthGain: 3, icon: "🛋️" },
+    spa: { label: "Fim de Semana em Spa Termal", cost: 340, stressCut: 30, hapGain: 10, healthGain: 6, icon: "♨️" },
+    retreat: { label: "Retiro de Descanso (Desconexão Total)", cost: 1100, stressCut: 48, hapGain: 15, healthGain: 10, icon: "🏝️" }
+  };
+  const act = actions[actionId];
+  if (!act) return;
+  if (act.cost > 0 && player.bank < act.cost) {
+    showToast(`Precisas de ${money(act.cost)} em conta.`);
+    return;
+  }
+  if (act.cost > 0) {
+    player.bank -= act.cost;
+    addFinanceEvent(`${act.label}: -${money(act.cost)}.`);
+  }
+  player.stress = clamp(player.stress - act.stressCut, 0, 100);
+  player.happiness = clamp(player.happiness + act.hapGain);
+  player.health = clamp(player.health + act.healthGain);
+  if (player.burnout && player.stress <= 62) {
+    player.burnout = false;
+    addEvent("🌿 Recuperaste do Burnout após cuidares da tua saúde mental!", "positive");
+  }
+  addEvent(`${act.icon} Fizeste "${act.label}": stress -${act.stressCut}%, felicidade +${act.hapGain}%.`, "positive");
+  showToast(`${act.icon} Stress reduzido para ${player.stress}%!`);
+  saveGame();
+  renderGame();
+  openMentalHealthModal();
+}
+
+function openMentalHealthModal() {
+  if (!game || !game.player) return;
+  const player = ensureMentalHealthState();
+  const { delta, drivers, routine } = calcAnnualStressDrivers();
+  const modal = $("customModal");
+
+  const driversHtml = drivers.length === 0
+    ? `<small class="muted">Sem fatores de stress ativos de momento.</small>`
+    : drivers.map(d => `
+      <div class="info-row">
+        <span>${escapeHTML(d.label)}</span>
+        <strong class="${d.delta > 0 ? "delta-neg" : "delta-pos"}">${d.delta > 0 ? "+" : ""}${d.delta}/ano</strong>
+      </div>
+    `).join("");
+
+  modal.innerHTML = `
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Saúde Mental e Rotina">
+      <h3>🧠 Saúde Mental & Rotina Semanal</h3>
+      ${player.burnout ? `<div class="event-item negative" style="margin:8px 0;">🔥 <strong>Em Burnout!</strong> Reduz o stress para ≤ 62% para recuperar totalmente.</div>` : ""}
+
+      <div class="info-list" style="margin:8px 0;">
+        <div class="info-row"><span>Stress Atual</span><strong class="${player.stress >= 70 ? "delta-neg" : "delta-pos"}">${player.stress}%</strong></div>
+        <div class="info-row"><span>Tendência Anual</span><strong class="${delta > 0 ? "delta-neg" : "delta-pos"}">${delta > 0 ? "+" : ""}${delta}/ano</strong></div>
+      </div>
+
+      <small class="muted" style="display:block; margin:8px 0 4px;">Rotina Semanal:</small>
+      <div class="biz-chip-row" style="margin-bottom:6px;">
+        ${Object.values(WEEKLY_ROUTINE_MODES).map(m => `
+          <button type="button" class="biz-seg-btn${routine.id === m.id ? " active" : ""}" onclick="setWeeklyRoutine('${m.id}')">${m.label}</button>
+        `).join("")}
+      </div>
+      <small class="muted" style="display:block; margin-bottom:10px;">${escapeHTML(routine.desc)}</small>
+
+      <div class="panel" style="margin-bottom:10px; padding:10px;">
+        <strong style="display:block; font-size:0.84rem; margin-bottom:6px;">📊 Fatores que afetam o teu Stress</strong>
+        ${driversHtml}
+      </div>
+
+      <strong style="display:block; font-size:0.84rem; margin-bottom:6px;">🌿 Aliviar Stress Agora</strong>
+      <div class="button-list">
+        <button type="button" class="secondary-btn full-width" onclick="doMentalHealthAction('meditation')">🧘 Meditação & Caminhada (Grátis · -10% stress)</button>
+        <button type="button" class="secondary-btn full-width" onclick="doMentalHealthAction('therapy')">🛋️ Sessão de Psicólogo (${money(95)} · -22% stress)</button>
+        <button type="button" class="secondary-btn full-width" onclick="doMentalHealthAction('spa')">♨️ Spa Termal (${money(340)} · -30% stress)</button>
+        <button type="button" class="primary-btn full-width" onclick="doMentalHealthAction('retreat')">🏝️ Retiro de Descanso (${money(1100)} · -48% stress)</button>
+      </div>
+
+      <div class="modal-buttons" style="margin-top:10px;">
+        <button type="button" class="small-btn full-width" onclick="closeCustomModal()">Fechar</button>
+      </div>
+    </div>
+  `;
+  modal.classList.remove("hidden");
+}
+
+/* =========================================
+   CÍRCULO VIP · CLUBE PRIVADO & INTERAÇÕES COM VIPS
+========================================= */
+
+const VIP_EVENTS_CATALOG = [
+  { id: "gala", icon: "🥂", title: "Gala Beneficente", cost: 1200, fameGain: 5, hapGain: 8, bizRepGain: 4, desc: "Imprensa, filantropia e prestígio para a tua imagem e empresas." },
+  { id: "yacht", icon: "🛥️", title: "Festa em Iate Privado", cost: 2500, fameGain: 7, hapGain: 14, bizRepGain: 2, desc: "Noite inesquecível com celebridades — forte impulso romântico e social." },
+  { id: "dinner", icon: "💼", title: "Jantar de Negócios da Elite", cost: 1800, fameGain: 4, hapGain: 6, bizRepGain: 7, desc: "Networking estratégico com investidores, clientes VIP e magnatas." },
+  { id: "vipbox", icon: "🏁", title: "Camarote VIP & After-Party", cost: 3200, fameGain: 10, hapGain: 12, bizRepGain: 5, desc: "Grandes eventos desportivos e musicais com acesso total aos bastidores." }
+];
+
+function createVipPersonFromArchetype(arch, usedNames = new Set()) {
+  const sex = Math.random() < 0.5 ? "Feminino" : "Masculino";
+  const id = createId("vip");
+  const youngArchetypes = ["vip_football", "vip_model", "vip_f1", "vip_tennis", "vip_basketball", "vip_singer", "athlete", "model", "f1"];
+  const age = youngArchetypes.includes(arch.id)
+    ? randomNumber(21, 34)
+    : randomNumber(26, 56);
+  const baseWealth = Number(arch.wealth ?? arch.minWealth) || 15000000;
+  const wealth = Math.round(baseWealth * (0.78 + Math.random() * 0.95));
+
+  let firstName = typeof generateName === "function" ? generateName(sex) : (sex === "Feminino" ? "Beatriz" : "Rodrigo");
+  let lastName = typeof sampleSurnames !== "undefined" ? randomFrom(sampleSurnames) : "Almeida";
+  for (let tries = 0; tries < 8 && usedNames.has(`${firstName} ${lastName}`); tries++) {
+    firstName = typeof generateName === "function" ? generateName(sex) : firstName;
+    lastName = typeof sampleSurnames !== "undefined" ? randomFrom(sampleSurnames) : lastName;
+  }
+  usedNames.add(`${firstName} ${lastName}`);
+
+  const cities = typeof VIP_INTERNATIONAL_CITIES !== "undefined" && VIP_INTERNATIONAL_CITIES.length > 0
+    ? VIP_INTERNATIONAL_CITIES
+    : ["Lisboa", "Mónaco", "Paris", "Londres", "Milão", "Dubai", "Nova Iorque"];
+
+  const p = createFamilyMember({
+    id,
+    name: firstName,
+    surname: lastName,
+    relation: "Amigo/a",
+    age,
+    sex,
+    maritalStatus: Math.random() < 0.72 ? "Solteiro/a" : "Reservado/a",
+    relationship: randomNumber(20, 38),
+    intimacy: randomNumber(0, 8),
+    romanticInterest: randomNumber(0, 14)
+  });
+  p.isVip = true;
+  p.vipArchetypeId = arch.id;
+  p.vipTitle = arch.title;
+  p.vipIcon = arch.icon || "💎";
+  p.vipPerks = arch.bio || arch.sector || arch.perks || "Alta Sociedade";
+  p.vipWealth = wealth;
+  p.vipFame = clamp((Number(arch.fame) || 84) + randomNumber(-4, 4), 60, 99);
+  p.vipCity = randomFrom(cities);
+  p.talkedThisPeriod = false;
+  p.partneredThisYear = false;
+  return p;
+}
+
+function rotateVipLoungeRoster(countToRotate = 4, targetLoungeSize = 10) {
+  if (!game?.vip) return 0;
+  const archetypes = typeof VIP_ARCHETYPES !== "undefined" && VIP_ARCHETYPES.length > 0
+    ? VIP_ARCHETYPES
+    : [
+        { id: "billionaire", title: "Bilionário/a Tech", icon: "💎", wealth: 12000000, fame: 88, bio: "Investimentos e negócios" },
+        { id: "actor", title: "Estrela de Cinema", icon: "🎬", wealth: 4500000, fame: 94, bio: "Fama e galas" }
+      ];
+  const famById = new Map((game.family || []).map(f => [f.id, f]));
+  const currentRoster = Array.isArray(game.vip.roster) ? game.vip.roster : [];
+
+  // Mantém sempre VIPs que já estão nos Contactos ou com amizade/interesse significativo (e vivos)
+  const kept = [];
+  const casual = [];
+  currentRoster.forEach(v => {
+    if (!v) return;
+    const famRef = famById.get(v.id);
+    const effective = famRef || v;
+    if (effective.alive === false) return;
+    const isProtected = Boolean(famRef) || (Number(effective.relationship) || 0) >= 50 || (Number(effective.romanticInterest) || 0) >= 35;
+    if (isProtected) kept.push(v);
+    else casual.push(v);
+  });
+
+  // Baralha os casuais e remove até countToRotate para dar entrada a novas caras
+  const shuffledCasual = casual.sort(() => Math.random() - 0.5);
+  const removeCount = Math.min(shuffledCasual.length, Math.max(0, Math.round(Number(countToRotate) || 0)));
+  const remainingCasual = shuffledCasual.slice(removeCount);
+  const nextRoster = [...kept, ...remainingCasual];
+
+  const usedNames = new Set(nextRoster.map(v => `${v.name} ${v.surname}`));
+  const usedArchIds = new Set(nextRoster.map(v => v.vipArchetypeId));
+  const desiredCount = Math.max(targetLoungeSize, kept.length + Math.max(5, targetLoungeSize - kept.length));
+  const needed = Math.max(removeCount > 0 ? removeCount : 0, desiredCount - nextRoster.length);
+
+  let added = 0;
+  const freshPool = archetypes.filter(a => !usedArchIds.has(a.id)).sort(() => Math.random() - 0.5);
+  const fallbackPool = [...archetypes].sort(() => Math.random() - 0.5);
+
+  for (let i = 0; i < needed; i++) {
+    const arch = freshPool.length > 0
+      ? freshPool.shift()
+      : fallbackPool[i % fallbackPool.length];
+    if (!arch) break;
+    nextRoster.push(createVipPersonFromArchetype(arch, usedNames));
+    added += 1;
+  }
+
+  game.vip.roster = nextRoster;
+  return added;
+}
+
+function refreshVipLoungeGuests() {
+  const player = game?.player;
+  const vip = ensureVipState();
+  if (!player || !vip) return;
+  const isFree = !vip.refreshUsedThisPeriod;
+  const conciergeFee = isFree ? 0 : 1000;
+  if (conciergeFee > 0 && player.bank < conciergeFee) {
+    showToast(`Precisas de ${money(conciergeFee)} para o serviço de concierge VIP apresentar novos convidados.`);
+    return;
+  }
+  if (conciergeFee > 0) {
+    player.bank -= conciergeFee;
+    addFinanceEvent(`Concierge Círculo VIP (novos convidados): -${money(conciergeFee)}.`);
+  }
+  vip.refreshUsedThisPeriod = true;
+  const added = rotateVipLoungeRoster(randomNumber(4, 6), 10);
+  showToast(`✨ Chegaram ${added} novas personalidades VIP ao Lounge!`);
+  saveGame();
+  renderGame();
+  openVipClubModal();
+}
+
+function ensureVipState() {
+  if (!game) return null;
+  if (!game.vip || typeof game.vip !== "object") {
+    game.vip = {
+      passType: "none",
+      passExpiresYear: 0,
+      eventUsedThisPeriod: false,
+      refreshUsedThisPeriod: false,
+      roster: []
+    };
+  }
+  game.vip.passType ??= "none";
+  game.vip.passExpiresYear ??= 0;
+  game.vip.eventUsedThisPeriod ??= false;
+  game.vip.refreshUsedThisPeriod ??= false;
+  if (!Array.isArray(game.vip.roster) || game.vip.roster.length === 0) {
+    const archetypes = typeof VIP_ARCHETYPES !== "undefined" && VIP_ARCHETYPES.length > 0
+      ? [...VIP_ARCHETYPES].sort(() => Math.random() - 0.5).slice(0, 10)
+      : [
+          { id: "billionaire", title: "Bilionário/a Tech", icon: "💎", wealth: 12000000, fame: 88, bio: "Investimentos e negócios" },
+          { id: "actor", title: "Estrela de Cinema", icon: "🎬", wealth: 4500000, fame: 94, bio: "Fama e galas" }
+        ];
+    const usedNames = new Set();
+    game.vip.roster = archetypes.map(arch => createVipPersonFromArchetype(arch, usedNames));
+  }
+  const familyIds = new Set((game.family || []).map(f => f.id));
+  const archetypesList = typeof VIP_ARCHETYPES !== "undefined" ? VIP_ARCHETYPES : [];
+  const cities = typeof VIP_INTERNATIONAL_CITIES !== "undefined" && VIP_INTERNATIONAL_CITIES.length > 0
+    ? VIP_INTERNATIONAL_CITIES
+    : ["Lisboa", "Mónaco", "Paris", "Londres", "Milão", "Dubai"];
+  game.vip.roster.forEach(v => {
+    v.isVip = true;
+    v.inContacts = familyIds.has(v.id);
+    if (!Number.isFinite(Number(v.vipWealth)) || Number(v.vipWealth) <= 0) {
+      const arch = archetypesList.find(a => a.id === v.vipArchetypeId);
+      const baseW = Number(arch?.wealth ?? arch?.minWealth) || 25000000;
+      v.vipWealth = Math.round(baseW * (0.9 + Math.random() * 0.6));
+    }
+    if (!v.vipPerks || v.vipPerks === "Elite") {
+      const arch = archetypesList.find(a => a.id === v.vipArchetypeId);
+      if (arch) v.vipPerks = arch.bio || arch.sector || "Alta Sociedade";
+    }
+    if (!v.vipCity) v.vipCity = randomFrom(cities);
+    if (typeof ensurePersonStats === "function") ensurePersonStats(v);
+  });
+  return game.vip;
+}
+
+function getPlayerFameScore() {
+  const smFame = Number(game?.socialMedia?.fame) || 0;
+  const spFame = Number(game?.sports?.stats?.fame) || 0;
+  const vipFame = Number(game?.player?.vipFameBonus) || 0;
+  return clamp(Math.round(Math.max(smFame, spFame) + vipFame), 0, 100);
+}
+
+function grantPlayerFame(delta) {
+  const amt = Math.max(0, Math.round(Number(delta) || 0));
+  if (!amt || !game?.player) return;
+  game.player.vipFameBonus = clamp((Number(game.player.vipFameBonus) || 0) + amt, 0, 100);
+  if (game.socialMedia && typeof game.socialMedia === "object") {
+    game.socialMedia.fame = clamp((Number(game.socialMedia.fame) || 0) + amt, 0, 100);
+  }
+}
+
+function getPlayerVipAccessStatus() {
+  const vip = ensureVipState();
+  const wealth = typeof getTotalWealth === "function" ? getTotalWealth() : (Number(game?.player?.bank) || 0);
+  const fame = getPlayerFameScore();
+  const hasLuxCar = (game?.vehicles || []).some(v => v && (v.tier === "exotic" || v.tier === "luxury" || (Number(v.value) || 0) >= 120000));
+  const hasLuxHome = (game?.properties || []).some(p => p && (Number(p.value) || 0) >= 350000);
+  const hasLuxuryAsset = hasLuxCar || hasLuxHome;
+  const hasLifetime = vip?.passType === "lifetime";
+  const hasAnnual = vip?.passType === "annual" && (vip.passExpiresYear || 0) >= (game?.year || 0);
+
+  if (wealth >= 250000) return { hasAccess: true, isAutoQualified: true, reason: `Património Elite (${money(wealth)})`, wealth, fame, hasLuxuryAsset, passType: vip?.passType || "none" };
+  if (fame >= 45) return { hasAccess: true, isAutoQualified: true, reason: `Celebridade (Fama ${fame}%)`, wealth, fame, hasLuxuryAsset, passType: vip?.passType || "none" };
+  if (hasLuxuryAsset) return { hasAccess: true, isAutoQualified: true, reason: hasLuxCar ? "Proprietário/a de Viatura de Luxo" : "Proprietário/a de Imóvel de Luxo", wealth, fame, hasLuxuryAsset, passType: vip?.passType || "none" };
+  if (hasLifetime) return { hasAccess: true, isAutoQualified: false, reason: "Passe VIP Vitalício", wealth, fame, hasLuxuryAsset, passType: "lifetime" };
+  if (hasAnnual) return { hasAccess: true, isAutoQualified: false, reason: `Passe VIP Anual (até ${vip.passExpiresYear})`, wealth, fame, hasLuxuryAsset, passType: "annual" };
+
+  return { hasAccess: false, isAutoQualified: false, reason: "Sem acesso VIP", wealth, fame, hasLuxuryAsset, passType: "none" };
+}
+
+function processVipYear() {
+  if (!game?.vip) return;
+  const famById = new Map((game.family || []).map(f => [f.id, f]));
+  (game.vip.roster || []).forEach(v => {
+    if (!v || v.alive === false) return;
+    const famRef = famById.get(v.id);
+    if (famRef) {
+      if (famRef.alive === false) v.alive = false;
+      v.age = famRef.age;
+    } else {
+      v.age = (Number(v.age) || 30) + 1;
+    }
+    v.partneredThisYear = false;
+  });
+  // Renova parte dos convidados casuais do Lounge VIP todos os anos (mantendo sempre contactos e amigos próximos)
+  rotateVipLoungeRoster(randomNumber(3, 5), 10);
+  if (game.vip.passType === "annual" && (game.vip.passExpiresYear || 0) < (game.year || 0)) {
+    game.vip.passType = "none";
+    addEvent("💎 O teu Passe VIP Anual expirou. Podes renová-lo no Círculo VIP.", "neutral");
+  }
+}
+
+function buyVipPass(planType = "annual") {
+  const player = game?.player;
+  if (!player) return;
+  if (player.age < 18) { showToast("O Círculo VIP é exclusivo para maiores de 18 anos."); return; }
+  const vip = ensureVipState();
+  const isLifetime = planType === "lifetime";
+  const cost = isLifetime ? 35000 : 5000;
+  if (player.bank < cost) {
+    showToast(`Precisas de ${money(cost)} para adquirir o ${isLifetime ? "Passe VIP Vitalício" : "Passe VIP Anual"}.`);
+    return;
+  }
+  player.bank -= cost;
+  vip.passType = isLifetime ? "lifetime" : "annual";
+  vip.passExpiresYear = isLifetime ? 9999 : (game.year || new Date().getFullYear()) + 1;
+  grantPlayerFame(isLifetime ? 8 : 3);
+  addFinanceEvent(`Adesão Círculo VIP (${isLifetime ? "Vitalício" : "Anual"}): -${money(cost)}.`);
+  addEvent(`💎 Bem-vindo/a ao Círculo VIP! Adquiriste o ${isLifetime ? "Passe VIP Vitalício" : "Passe VIP Anual"}.`, "positive");
+  showToast(`💎 Acesso ao Círculo VIP desbloqueado!`);
+  saveGame();
+  renderGame();
+  openVipClubModal();
+}
+
+function openVipClubModal() {
+  const player = game?.player;
+  if (!player) return;
+  if (player.prisonYears > 0) { showToast("Indisponível enquanto estás na prisão."); return; }
+  if (player.age < 18) { showToast("O Círculo VIP é exclusivo para maiores de 18 anos."); return; }
+
+  const vip = ensureVipState();
+  const status = getPlayerVipAccessStatus();
+  const modal = $("customModal");
+  if (!modal) return;
+
+  if (!status.hasAccess) {
+    modal.innerHTML = `
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Círculo VIP">
+        <h3>💎 Círculo VIP · Clube Privado</h3>
+        <p class="muted" style="margin:6px 0 12px;">Conhece bilionários, estrelas de cinema, atletas, modelos e investidores. Fecha parcerias, vai a festas em iates e constrói relações ou casamentos de elite.</p>
+
+        <div class="panel" style="margin-bottom:10px;">
+          <strong style="display:block; margin-bottom:6px;">🔓 Acesso Automático Gratuito (cumpre 1 requisito)</strong>
+          <div class="info-row"><span>Património ≥ ${money(250000)}</span><strong>${money(status.wealth)}</strong></div>
+          <div class="info-row"><span>Fama ≥ 45%</span><strong>${status.fame}%</strong></div>
+          <div class="info-row"><span>Carro ou Imóvel de Luxo</span><strong>${status.hasLuxuryAsset ? "✅ Sim" : "Não"}</strong></div>
+        </div>
+
+        <div class="panel" style="margin-bottom:10px;">
+          <strong style="display:block; margin-bottom:6px;">💳 Ou Entra Já com Passe VIP</strong>
+          <div class="button-list">
+            <button type="button" class="primary-btn full-width" onclick="buyVipPass('annual')">💎 Passe VIP Anual (${money(5000)} / ano)</button>
+            <button type="button" class="secondary-btn full-width" onclick="buyVipPass('lifetime')">👑 Passe VIP Vitalício (${money(35000)} · para sempre)</button>
+          </div>
+          <small class="muted" style="display:block; margin-top:6px;">Saldo disponível: ${money(player.bank)}</small>
+        </div>
+
+        <button type="button" class="small-btn full-width" onclick="closeCustomModal()">Fechar</button>
+      </div>
+    `;
+    modal.classList.remove("hidden");
+    return;
+  }
+
+  const eventsHtml = VIP_EVENTS_CATALOG.map(ev => `
+    <button type="button" class="secondary-btn full-width" style="display:flex; justify-content:space-between; align-items:center; gap:8px; text-align:left;" ${vip.eventUsedThisPeriod ? "disabled" : ""} onclick="attendVipEvent('${ev.id}')">
+      <span><strong>${ev.icon} ${escapeHTML(ev.title)}</strong><small style="display:block; color:var(--text-muted); font-weight:500;">${escapeHTML(ev.desc)}</small></span>
+      <strong style="white-space:nowrap;">${money(ev.cost)}</strong>
+    </button>
+  `).join("");
+
+  const aliveRoster = vip.roster.filter(v => {
+    if (!v) return false;
+    const famRef = (game.family || []).find(f => f.id === v.id);
+    return (famRef || v).alive !== false;
+  });
+
+  const renderVipRow = v => {
+    const famRef = (game.family || []).find(f => f.id === v.id);
+    const person = famRef || v;
+    const isContact = Boolean(famRef);
+    const cityLabel = v.vipCity ? ` · 📍 ${escapeHTML(v.vipCity)}` : "";
+    return `
+      <div class="person-card vip-card" onclick="openVipPersonModal('${person.id}')" style="cursor:pointer;">
+        <div class="person-avatar">${renderAvatarImgHTML(person, false, person.name)}</div>
+        <div style="flex:1; min-width:0;">
+          <strong>${escapeHTML(person.name)} ${escapeHTML(person.surname)} <span class="vip-badge">${escapeHTML(v.vipIcon || "💎")} VIP</span></strong>
+          <small style="display:block; color:var(--text-muted);">${escapeHTML(v.vipTitle)} · ${person.age} anos${cityLabel}</small>
+          <small style="display:block; color:var(--text-muted);">💰 ${money(v.vipWealth)} · 🤝 ${person.relationship}% · 💘 ${person.romanticInterest || 0}%${isContact ? " · 📱 Contacto" : ""}</small>
+        </div>
+        <span class="small-btn">Abrir ›</span>
+      </div>
+    `;
+  };
+
+  const contactVips = aliveRoster.filter(v => (game.family || []).some(f => f.id === v.id));
+  const loungeVips = aliveRoster.filter(v => !(game.family || []).some(f => f.id === v.id));
+  const refreshLabel = !vip.refreshUsedThisPeriod ? "🔄 Novos Convidados (Grátis)" : `🔄 Novos Convidados (${money(1000)})`;
+
+  modal.innerHTML = `
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Círculo VIP">
+      <h3>💎 Círculo VIP · Lounge Privado</h3>
+      <p class="muted" style="margin:4px 0 10px;">✅ ${escapeHTML(status.reason)} · Fama atual: <strong>${status.fame}%</strong></p>
+
+      <h4 style="margin:6px 0;">🍾 Eventos Exclusivos ${vip.eventUsedThisPeriod ? "<small class='muted'>(1 por período · concluído)</small>" : ""}</h4>
+      <div class="button-list" style="margin-bottom:12px;">${eventsHtml}</div>
+
+      ${contactVips.length > 0 ? `
+        <h4 style="margin:6px 0;">⭐ Os Teus Contactos VIP (${contactVips.length})</h4>
+        <div class="people-list" style="margin-bottom:10px;">${contactVips.map(renderVipRow).join("")}</div>
+      ` : ""}
+
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin:6px 0;">
+        <h4 style="margin:0;">🌟 No Lounge Hoje (${loungeVips.length})</h4>
+        <button type="button" class="small-btn" onclick="refreshVipLoungeGuests()">${refreshLabel}</button>
+      </div>
+      <small class="muted" style="display:block; margin-bottom:6px;">Os convidados do Lounge mudam automaticamente a cada período. Adiciona aos Contactos quem quiseres manter sempre por perto.</small>
+      <div class="people-list" style="max-height:36vh; overflow-y:auto;">${loungeVips.map(renderVipRow).join("")}</div>
+
+      <button type="button" class="secondary-btn full-width" style="margin-top:12px;" onclick="closeCustomModal()">Fechar</button>
+    </div>
+  `;
+  modal.classList.remove("hidden");
+}
+
+function attendVipEvent(eventId) {
+  const player = game?.player;
+  const vip = ensureVipState();
+  const ev = VIP_EVENTS_CATALOG.find(e => e.id === eventId);
+  if (!player || !vip || !ev) return;
+  if (vip.eventUsedThisPeriod) {
+    showToast("Já participaste num evento VIP neste período!");
+    return;
+  }
+  if (player.bank < ev.cost) {
+    showToast(`Precisas de ${money(ev.cost)} para entrar em ${ev.title}.`);
+    return;
+  }
+
+  player.bank -= ev.cost;
+  vip.eventUsedThisPeriod = true;
+  player.happiness = clamp(player.happiness + ev.hapGain);
+  player.stress = clamp((Number(player.stress) || 12) - 10, 0, 100);
+  grantPlayerFame(ev.fameGain);
+
+  // Boosts com 2 a 3 VIPs presentes no evento
+  const aliveVips = vip.roster.filter(v => v && v.alive !== false).sort(() => Math.random() - 0.5).slice(0, 3);
+  aliveVips.forEach(v => {
+    const famRef = (game.family || []).find(f => f.id === v.id);
+    const target = famRef || v;
+    target.relationship = clamp((target.relationship || 30) + randomNumber(6, 12));
+    target.intimacy = clamp((target.intimacy || 0) + randomNumber(3, 6));
+    if (ev.id === "yacht" || ev.id === "vipbox") {
+      target.romanticInterest = clamp((target.romanticInterest || 0) + randomNumber(5, 10));
+    }
+    if (famRef) {
+      v.relationship = famRef.relationship;
+      v.intimacy = famRef.intimacy;
+      v.romanticInterest = famRef.romanticInterest;
+    }
+  });
+
+  // Se o jogador tiver empresas, o evento traz reputação e um novo cliente
+  let bizNote = "";
+  if (Array.isArray(game.businesses) && game.businesses.length > 0) {
+    const mainBiz = game.businesses[0];
+    mainBiz.reputation = clamp((mainBiz.reputation || 65) + ev.bizRepGain);
+    if (typeof generateGradualBuyers === "function") generateGradualBuyers(mainBiz, 1);
+    bizNote = ` Reputação de "${mainBiz.name}" +${ev.bizRepGain}%!`;
+  }
+
+  addFinanceEvent(`Evento VIP (${ev.title}): -${money(ev.cost)}.`);
+  addEvent(`${ev.icon} Participaste em "${ev.title}" no Círculo VIP! Fama +${ev.fameGain}% · Conheceste ${aliveVips.map(x => x.name).join(", ")}.${bizNote}`, "positive");
+  showToast(`${ev.icon} Sucesso na ${ev.title}! Fama +${ev.fameGain}%!`);
+  saveGame();
+  renderGame();
+  openVipClubModal();
+}
+
+function openVipPersonModal(vipId) {
+  const vip = ensureVipState();
+  if (!vip) return;
+  const rosterEntry = vip.roster.find(v => v.id === vipId);
+  if (!rosterEntry) return;
+  const famRef = (game.family || []).find(f => f.id === vipId);
+  const person = famRef || rosterEntry;
+  ensurePersonStats(person);
+
+  const modal = $("customModal");
+  if (!modal) return;
+  const canAddContact = !famRef && (person.relationship || 0) >= 45;
+  const canPartner = !rosterEntry.partneredThisYear && (person.relationship || 0) >= 60;
+
+  modal.innerHTML = `
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Perfil VIP">
+      <button type="button" class="small-btn" style="margin-bottom:8px;" onclick="openVipClubModal()">← Voltar ao Círculo VIP</button>
+      <div class="modal-avatar">${renderAvatarImgHTML(person, false, person.name)}</div>
+      <h3 style="text-align:center;">${escapeHTML(person.name)} ${escapeHTML(person.surname)}</h3>
+      <p class="muted" style="text-align:center;">${escapeHTML(rosterEntry.vipIcon || "💎")} ${escapeHTML(rosterEntry.vipTitle)} · ${person.age} anos · ${escapeHTML(person.maritalStatus || "Solteiro/a")}${rosterEntry.vipCity ? ` · 📍 ${escapeHTML(rosterEntry.vipCity)}` : ""}</p>
+      <p class="distance-note">💰 Património Est.: ${money(rosterEntry.vipWealth)} · 🌟 Fama ${rosterEntry.vipFame}% · ${escapeHTML(rosterEntry.vipPerks || "Elite")}</p>
+
+      <div class="rel-meters-grid">
+        <div class="rel-meter-row"><span class="rel-meter-label">🤝 Amizade</span><div class="bar"><div class="fill" style="width:${person.relationship}%; background:${person.relationship > 40 ? 'var(--success-color)' : 'var(--danger-color)'};"></div></div><span class="rel-meter-val">${person.relationship}%</span></div>
+        <div class="rel-meter-row"><span class="rel-meter-label">🔐 Intimidade</span><div class="bar"><div class="fill" style="width:${person.intimacy}%; background:#6366f1;"></div></div><span class="rel-meter-val">${person.intimacy}%</span></div>
+        <div class="rel-meter-row"><span class="rel-meter-label">💘 Interesse</span><div class="bar"><div class="fill" style="width:${person.romanticInterest}%; background:#e11d48;"></div></div><span class="rel-meter-val">${person.romanticInterest}%</span></div>
+      </div>
+
+      <div class="modal-buttons">
+        ${famRef ? `<button type="button" class="primary-btn full-width" onclick="openFamilyInteractionModal('${person.id}', { backToVipClub: true })">📱 Abrir Perfil Completo (Telemóvel · Namoro · Casamento)</button>` : ""}
+        <button type="button" class="primary-btn full-width" onclick="interactWithVip('${person.id}', 'network')" ${rosterEntry.talkedThisPeriod ? "disabled" : ""}>
+          ${rosterEntry.talkedThisPeriod ? "✓ Já fizeste networking neste período" : "💬 Networking VIP (Grátis · +Amizade & Fama)"}
+        </button>
+        <button type="button" class="secondary-btn full-width" onclick="interactWithVip('${person.id}', 'dinner')">🥂 Jantar Privado & Paquerar (${money(450)})</button>
+        <button type="button" class="secondary-btn full-width" onclick="interactWithVip('${person.id}', 'gift')">🎁 Presente de Luxo (${money(1500)})</button>
+        <button type="button" class="secondary-btn full-width" onclick="interactWithVip('${person.id}', 'deal')" ${!canPartner ? "disabled" : ""}>
+          ${rosterEntry.partneredThisYear ? "✓ Parceria já fechada este ano" : "🤝 Propor Parceria / Investimento (Req. Amizade ≥ 60%)"}
+        </button>
+        ${!famRef ? `
+          <button type="button" class="primary-btn full-width" onclick="addVipToContacts('${person.id}')" ${!canAddContact ? "disabled" : ""}>
+            📱 Trocar Número & Adicionar aos Contactos ${!canAddContact ? "(Req. Amizade ≥ 45%)" : ""}
+          </button>
+        ` : ""}
+      </div>
+      <button type="button" class="small-btn full-width" style="margin-top:12px;" onclick="closeCustomModal()">Fechar</button>
+    </div>
+  `;
+  modal.classList.remove("hidden");
+}
+
+function addVipToContacts(vipId) {
+  const vip = ensureVipState();
+  const entry = vip?.roster?.find(v => v.id === vipId);
+  if (!entry) return;
+  if ((entry.relationship || 0) < 45) {
+    showToast(`Precisas de pelo menos 45% de amizade com ${entry.name} para trocar números.`);
+    return;
+  }
+  if (!(game.family || []).some(f => f.id === entry.id)) {
+    entry.inContacts = true;
+    entry.country = game.player.country;
+    entry.city = game.player.city;
+    game.family.push(entry);
+    addEvent(`📱 Trocou número contigo! ${entry.name} ${entry.surname} (${entry.vipTitle}) está agora nos teus Contactos e Telemóvel.`, "positive");
+    showToast(`📱 ${entry.name} adicionado/a aos Contactos! Já podes ligar, enviar mensagens e namorar.`);
+  }
+  saveGame();
+  renderGame();
+  openVipPersonModal(vipId);
+}
+
+function interactWithVip(vipId, action) {
+  const player = game?.player;
+  const vip = ensureVipState();
+  const entry = vip?.roster?.find(v => v.id === vipId);
+  if (!player || !entry) return;
+  const famRef = (game.family || []).find(f => f.id === vipId);
+  const person = famRef || entry;
+  ensurePersonStats(person);
+
+  if (action === "network") {
+    if (entry.talkedThisPeriod) { showToast("Já conversaste com este VIP neste período."); return; }
+    entry.talkedThisPeriod = true;
+    const relGain = randomNumber(8, 14);
+    person.relationship = clamp(person.relationship + relGain);
+    person.intimacy = clamp((person.intimacy || 0) + randomNumber(3, 6));
+    grantPlayerFame(2);
+    player.happiness = clamp(player.happiness + 4);
+    showToast(`💬 Ótima conversa com ${person.name}! Amizade +${relGain}% · Fama +2%`);
+  } else if (action === "dinner") {
+    const cost = 450;
+    if (player.bank < cost) { showToast(`Precisas de ${money(cost)} para o jantar privado.`); return; }
+    player.bank -= cost;
+    const relGain = randomNumber(10, 16);
+    const romGain = randomNumber(10, 18);
+    person.relationship = clamp(person.relationship + relGain);
+    person.intimacy = clamp((person.intimacy || 0) + randomNumber(6, 10));
+    person.romanticInterest = clamp((person.romanticInterest || 0) + romGain);
+    player.happiness = clamp(player.happiness + 7);
+    addFinanceEvent(`Jantar privado VIP com ${person.name}: -${money(cost)}.`);
+    showToast(`🥂 Jantar memorável com ${person.name}! Amizade +${relGain}% · Interesse +${romGain}%`);
+  } else if (action === "gift") {
+    const cost = 1500;
+    if (player.bank < cost) { showToast(`Precisas de ${money(cost)} para o presente de luxo.`); return; }
+    player.bank -= cost;
+    person.relationship = clamp(person.relationship + 18);
+    person.intimacy = clamp((person.intimacy || 0) + 8);
+    person.romanticInterest = clamp((person.romanticInterest || 0) + 12);
+    grantPlayerFame(1);
+    addFinanceEvent(`Presente de luxo para ${person.name} (VIP): -${money(cost)}.`);
+    showToast(`🎁 ${person.name} adorou o presente! Amizade +18% · Interesse +12%`);
+  } else if (action === "deal") {
+    if (entry.partneredThisYear) { showToast("Já fizeste uma parceria com este VIP este ano."); return; }
+    if ((person.relationship || 0) < 60) { showToast("Precisas de pelo menos 60% de amizade para propor parceria."); return; }
+    entry.partneredThisYear = true;
+
+    if (Array.isArray(game.businesses) && game.businesses.length > 0) {
+      const biz = game.businesses[0];
+      const grant = randomNumber(4000, 14000);
+      biz.treasury = (Number(biz.treasury) || 0) + grant;
+      biz.reputation = clamp((biz.reputation || 65) + 6);
+      if (typeof generateGradualBuyers === "function") generateGradualBuyers(biz, 2);
+      addFinanceEvent(`Parceria VIP (${person.name}) em "${biz.name}": +${money(grant)} no caixa.`);
+      addEvent(`🤝 ${person.name} (${entry.vipTitle}) recomendou e investiu em "${biz.name}": +${money(grant)} no caixa, +6% reputação e 2 novos clientes!`, "positive");
+      showToast(`🤝 Parceria VIP fechada! +${money(grant)} no caixa de "${biz.name}"!`);
+    } else {
+      const bonus = randomNumber(3500, 11000);
+      player.bank += bonus;
+      grantPlayerFame(3);
+      addFinanceEvent(`Consultoria / Parceria VIP com ${person.name}: +${money(bonus)}.`);
+      addEvent(`🤝 Fechaste uma colaboração exclusiva com ${person.name} (${entry.vipTitle}): +${money(bonus)} e Fama +3%!`, "positive");
+      showToast(`🤝 Colaboração VIP concluída: +${money(bonus)}!`);
+    }
+  }
+
+  if (famRef) {
+    entry.relationship = famRef.relationship;
+    entry.intimacy = famRef.intimacy;
+    entry.romanticInterest = famRef.romanticInterest;
+  }
+  saveGame();
+  renderGame();
+  openVipPersonModal(vipId);
+}
+

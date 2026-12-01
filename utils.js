@@ -6,8 +6,10 @@
 
 const $ = id => document.getElementById(id);
 
+let _uidCounter = 0;
 function createId(prefix = "id") {
-  return prefix + "_" + Date.now() + "_" + Math.floor(Math.random() * 1000000);
+  _uidCounter = (_uidCounter + 1) % 1000000;
+  return prefix + "_" + Date.now() + "_" + _uidCounter + "_" + Math.floor(Math.random() * 100000);
 }
 
 function randomFrom(list) {
@@ -174,18 +176,21 @@ function formatKm(km) {
 }
 
 function getVehicle3DSVG(kind, visual = "toyota_yaris", color = "#3b82f6", customSrc = null) {
-  const isBike = kind === "bike";
-  const catalog = typeof REALISTIC_VEHICLE_MEDIA !== "undefined"
-    ? (isBike ? REALISTIC_VEHICLE_MEDIA.bike : REALISTIC_VEHICLE_MEDIA.car)
-    : null;
-  const fallback = isBike
-    ? { src: "src/assets/images/vehicles/bike_yamaha_aerox.jpg", filter: "none" }
-    : { src: "src/assets/images/vehicles/car_toyota_yaris.jpg", filter: "none" };
-  const media = customSrc
-    ? { src: customSrc, filter: "none" }
-    : ((catalog && catalog[visual]) || fallback);
-  const filterStyle = media.filter && media.filter !== "none" ? `filter: ${media.filter};` : "";
-  return `<img src="${escapeHTML(media.src)}" alt="${escapeHTML(visual || kind)}" class="vehicle-3d-img" referrerpolicy="no-referrer" loading="lazy" style="${filterStyle}">`;
+  const mediaRoot = typeof REALISTIC_VEHICLE_MEDIA !== "undefined" ? REALISTIC_VEHICLE_MEDIA : null;
+  const catalog = mediaRoot ? (mediaRoot[kind] || mediaRoot.car) : null;
+  const fallbackByKind = {
+    bike:       { src: "src/assets/images/vehicles/bike_yamaha_aerox.jpg", filter: "none" },
+    plane:      { src: "src/assets/images/jet_private_1796126241825.jpg", filter: "none" },
+    helicopter: { src: "src/assets/images/heli_exec_1796126241041.jpg", filter: "none" },
+    boat:       { src: "src/assets/images/boat_superyacht_1796126242501.jpg", filter: "none" },
+    car:        { src: "src/assets/images/vehicles/car_toyota_yaris.jpg", filter: "none" }
+  };
+  const fallback = fallbackByKind[kind] || fallbackByKind.car;
+  const catalogEntry = (catalog && catalog[visual]) || fallback;
+  const src = customSrc || catalogEntry.src || fallback.src;
+  const useCatalogFilter = (!customSrc || customSrc === catalogEntry.src) && catalogEntry.filter && catalogEntry.filter !== "none";
+  const filterStyle = useCatalogFilter ? `filter: ${catalogEntry.filter};` : "";
+  return `<img src="${escapeHTML(src)}" alt="${escapeHTML(visual || kind)}" class="vehicle-3d-img" referrerpolicy="no-referrer" loading="lazy" style="${filterStyle}">`;
 }
 
 function closeCustomModal() {
